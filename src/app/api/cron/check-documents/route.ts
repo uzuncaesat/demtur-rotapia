@@ -5,6 +5,76 @@ import { prisma } from "@/lib/prisma";
 import { createBulkNotifications, notifySupplier } from "@/lib/notifications";
 import { sendEmail, documentExpiryEmailHtml } from "@/lib/email";
 
+// Araç kaydındaki belge bitiş tarihi alanları
+const VEHICLE_DATE_FIELDS = [
+  { field: "ruhsatBitis", label: "Ruhsat" },
+  { field: "sigortaBitis", label: "Trafik Sigortası" },
+  { field: "muayeneBitis", label: "Muayene" },
+  { field: "koltukSigortasiBitis", label: "Koltuk Sigortası" },
+  { field: "calismaRuhsatiBitis", label: "Çalışma Ruhsatı" },
+] as const;
+
+interface ExpiryAlert {
+  organizationId: string;
+  supplierId: string | null;
+  itemTitle: string; // e-postada görünen belge adı
+  itemSuffix: string; // mesajda: "<ad> <ek> süresi …"
+  ownerInfo: string;
+  days: number;
+  validTo: Date;
+}
+
+// Organizasyonun Admin/Manager'larına (ve kiralık araçsa tedarikçiye) bildirim + kritikse e-posta
+async function sendExpiryAlert(alert: ExpiryAlert): Promise<number> {
+  const { organizationId, supplierId, itemTitle, itemSuffix, ownerInfo, days } = alert;
+  const title = `Evrak Süresi Uyarısı - ${days} gün kaldı`;
+  const message = `${itemTitle} ${itemSuffix} süresi ${days} gün içinde dolacak. ${ownerInfo}`;
+  const validToStr = new Intl.DateTimeFormat("tr-TR").format(alert.validTo);
+  const isCritical = days <= 7;
+  const emailHtml = isCritical
+    ? documentExpiryEmailHtml(itemTitle, ownerInfo, days, validToStr)
+    : "";
+  let created = 0;
+
+  const adminsAndManagers = await prisma.user.findMany({
+    where: { organizationId, role: { in: ["ADMIN", "MANAGER"] } },
+    select: { id: true, email: true },
+  });
+
+  if (adminsAndManagers.length > 0) {
+    await createBulkNotifications(
+      adminsAndManagers.map((u) => u.id),
+      "DOCUMENT_EXPIRY",
+      title,
+      message
+    );
+    created += adminsAndManagers.length;
+
+    if (isCritical) {
+      for (const user of adminsAndManagers) {
+        await sendEmail({ to: user.email, subject: `[UZHAN ERP] ${title}`, html: emailHtml });
+      }
+    }
+  }
+
+  if (supplierId) {
+    await notifySupplier(supplierId, "DOCUMENT_EXPIRY", title, message);
+    created++;
+
+    if (isCritical) {
+      const supplierUsers = await prisma.user.findMany({
+        where: { supplierId, role: "SUPPLIER" },
+        select: { email: true },
+      });
+      for (const su of supplierUsers) {
+        await sendEmail({ to: su.email, subject: `[UZHAN ERP] ${title}`, html: emailHtml });
+      }
+    }
+  }
+
+  return created;
+}
+
 // Vercel Cron veya harici cron ile çağrılacak
 // Günde 1 kez çalışması yeterli
 export async function GET(req: NextRequest) {
@@ -18,49 +88,41 @@ export async function GET(req: NextRequest) {
 
     const now = new Date();
     const alertDays = [30, 15, 7, 1]; // Bildirim gönderilecek gün eşikleri
-    
+
     let notificationsCreated = 0;
 
     for (const days of alertDays) {
       const targetDate = new Date(now);
       targetDate.setDate(targetDate.getDate() + days);
-      
-      // O gün süresi dolacak evrakları bul
+
+      // O gün süresi dolacak kayıtlar
       const startOfDay = new Date(targetDate);
       startOfDay.setHours(0, 0, 0, 0);
       const endOfDay = new Date(targetDate);
       endOfDay.setHours(23, 59, 59, 999);
+      const dayRange = { gte: startOfDay, lte: endOfDay };
 
+      // 1) Yüklenen evraklar (araç / şoför)
       const expiringDocs = await prisma.document.findMany({
-        where: {
-          validTo: {
-            gte: startOfDay,
-            lte: endOfDay,
-          },
-        },
+        where: { validTo: dayRange },
         select: {
-          id: true,
           title: true,
           docType: true,
           validTo: true,
           ownerType: true,
           vehicle: {
-            select: {
-              plaka: true,
-              supplierId: true,
-              organizationId: true,
-            },
+            select: { plaka: true, supplierId: true, organizationId: true },
           },
           driver: {
-            select: {
-              adSoyad: true,
-              organizationId: true,
-            },
+            select: { adSoyad: true, organizationId: true },
           },
         },
       });
 
       for (const doc of expiringDocs) {
+        const organizationId = doc.vehicle?.organizationId ?? doc.driver?.organizationId;
+        if (!organizationId || !doc.validTo) continue;
+
         const ownerInfo =
           doc.ownerType === "VEHICLE" && doc.vehicle
             ? `Araç: ${doc.vehicle.plaka}`
@@ -68,77 +130,50 @@ export async function GET(req: NextRequest) {
             ? `Şoför: ${doc.driver.adSoyad}`
             : "Bilinmiyor";
 
-        const title = `Evrak Süresi Uyarısı - ${days} gün kaldı`;
-        const message = `${doc.title} (${doc.docType}) evrakının süresi ${days} gün içinde dolacak. ${ownerInfo}`;
-
-        const validToStr = doc.validTo ? new Intl.DateTimeFormat("tr-TR").format(new Date(doc.validTo)) : "-";
-
-        // Evrakın organizasyonundaki Admin ve Manager'lara bildir
-        const organizationId = doc.vehicle?.organizationId ?? doc.driver?.organizationId;
-        if (!organizationId) continue;
-
-        const adminsAndManagers = await prisma.user.findMany({
-          where: { organizationId, role: { in: ["ADMIN", "MANAGER"] } },
-          select: { id: true, email: true },
+        notificationsCreated += await sendExpiryAlert({
+          organizationId,
+          supplierId: doc.ownerType === "VEHICLE" ? doc.vehicle?.supplierId ?? null : null,
+          itemTitle: `${doc.title} (${doc.docType})`,
+          itemSuffix: "evrakının",
+          ownerInfo,
+          days,
+          validTo: doc.validTo,
         });
+      }
 
-        if (adminsAndManagers.length > 0) {
-          await createBulkNotifications(
-            adminsAndManagers.map((u) => u.id),
-            "DOCUMENT_EXPIRY",
-            title,
-            message
-          );
-          notificationsCreated += adminsAndManagers.length;
+      // 2) Araç kaydındaki belge tarihleri (ruhsat, sigorta, muayene…)
+      const expiringVehicles = await prisma.vehicle.findMany({
+        where: {
+          OR: VEHICLE_DATE_FIELDS.map(({ field }) => ({ [field]: dayRange })),
+        },
+        select: {
+          plaka: true,
+          supplierId: true,
+          organizationId: true,
+          ruhsatBitis: true,
+          sigortaBitis: true,
+          muayeneBitis: true,
+          koltukSigortasiBitis: true,
+          calismaRuhsatiBitis: true,
+        },
+      });
 
-          // Kritik uyarılarda e-posta gönder (7 gün ve altı)
-          if (days <= 7) {
-            const emailHtml = documentExpiryEmailHtml(
-              `${doc.title} (${doc.docType})`,
-              ownerInfo,
-              days,
-              validToStr
-            );
-            for (const user of adminsAndManagers) {
-              await sendEmail({
-                to: user.email,
-                subject: `[UZHAN ERP] ${title}`,
-                html: emailHtml,
-              });
-            }
-          }
-        }
+      for (const vehicle of expiringVehicles) {
+        if (!vehicle.organizationId) continue;
 
-        // Araç evrakıysa ilgili tedarikçiye de bildir
-        if (doc.ownerType === "VEHICLE" && doc.vehicle?.supplierId) {
-          await notifySupplier(
-            doc.vehicle.supplierId,
-            "DOCUMENT_EXPIRY",
-            title,
-            message
-          );
-          notificationsCreated++;
+        for (const { field, label } of VEHICLE_DATE_FIELDS) {
+          const date = vehicle[field];
+          if (!date || date < startOfDay || date > endOfDay) continue;
 
-          // Tedarikçi kullanıcılarına da e-posta gönder (7 gün ve altı)
-          if (days <= 7) {
-            const supplierUsers = await prisma.user.findMany({
-              where: { supplierId: doc.vehicle.supplierId, role: "SUPPLIER" },
-              select: { email: true },
-            });
-            const emailHtml = documentExpiryEmailHtml(
-              `${doc.title} (${doc.docType})`,
-              ownerInfo,
-              days,
-              validToStr
-            );
-            for (const su of supplierUsers) {
-              await sendEmail({
-                to: su.email,
-                subject: `[UZHAN ERP] ${title}`,
-                html: emailHtml,
-              });
-            }
-          }
+          notificationsCreated += await sendExpiryAlert({
+            organizationId: vehicle.organizationId,
+            supplierId: vehicle.supplierId,
+            itemTitle: label,
+            itemSuffix: "belgesinin",
+            ownerInfo: `Araç: ${vehicle.plaka}`,
+            days,
+            validTo: date,
+          });
         }
       }
     }
