@@ -4,7 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFactoryReportAuth, getOrgId, handleOrgError } from "@/lib/api-auth";
 import { decryptPrice } from "@/lib/price-crypto";
-import { calculateMargin, type Ownership } from "@/lib/margin";
+import { calculateMargin, type MarginProjectRow, type MarginVehicleRow, type Ownership } from "@/lib/margin";
+import { buildWorkbook, xlsxResponse } from "@/lib/excel";
 
 // GET - Aylık kâr/marj raporu (sadece ADMIN — fabrika fiyatı içerir)
 export async function GET(req: NextRequest) {
@@ -117,11 +118,53 @@ export async function GET(req: NextRequest) {
       masraf: expenseByVehicle.get(v.id) ?? 0,
     }));
 
-    return NextResponse.json({
-      yil,
-      ay,
-      ...calculateMargin({ trips, extraWorks: extraWorkInputs, vehicleCosts }),
-    });
+    const report = calculateMargin({ trips, extraWorks: extraWorkInputs, vehicleCosts });
+
+    if (searchParams.get("format") === "xlsx") {
+      const period = `${String(ay).padStart(2, "0")}.${yil}`;
+      const buffer = await buildWorkbook([
+        {
+          name: "Proje Bazlı",
+          title: `Kâr Analizi (Proje) - ${period} - KDV hariç`,
+          columns: [
+            { header: "Proje", value: (r: MarginProjectRow) => r.projectAd, width: 32 },
+            { header: "Sefer", value: (r: MarginProjectRow) => r.sefer, type: "number", width: 9 },
+            { header: "Gelir", value: (r: MarginProjectRow) => r.gelir, type: "currency", width: 16 },
+            { header: "Tedarikçi Gideri", value: (r: MarginProjectRow) => r.tedarikciGideri, type: "currency", width: 18 },
+            { header: "Kâr", value: (r: MarginProjectRow) => r.kar, type: "currency", width: 16 },
+            { header: "Marj", value: (r: MarginProjectRow) => r.marj, type: "percent", width: 9 },
+            { header: "Eksik Fabrika Fiyatı", value: (r: MarginProjectRow) => r.eksikFabrikaFiyati || null, type: "number", width: 20 },
+          ],
+          rows: report.projects,
+        },
+        {
+          name: "Araç Bazlı",
+          title: `Kâr Analizi (Araç) - ${period} - KDV hariç; yakıt/masraf girildiği gibi`,
+          columns: [
+            { header: "Araç", value: (r: MarginVehicleRow) => r.plaka, width: 14 },
+            { header: "Tedarikçi", value: (r: MarginVehicleRow) => (r.ownership === "OWNED" ? "Özmal" : r.supplierAd ?? "-"), width: 26 },
+            { header: "Sefer", value: (r: MarginVehicleRow) => r.sefer, type: "number", width: 9 },
+            { header: "Gelir", value: (r: MarginVehicleRow) => r.gelir, type: "currency", width: 16 },
+            { header: "Tedarikçi Gideri", value: (r: MarginVehicleRow) => r.tedarikciGideri, type: "currency", width: 18 },
+            { header: "Yakıt", value: (r: MarginVehicleRow) => r.yakit, type: "currency", width: 14 },
+            { header: "Masraf", value: (r: MarginVehicleRow) => r.masraf, type: "currency", width: 14 },
+            { header: "Kâr", value: (r: MarginVehicleRow) => r.kar, type: "currency", width: 16 },
+            { header: "Marj", value: (r: MarginVehicleRow) => r.marj, type: "percent", width: 9 },
+          ],
+          rows: report.vehicles,
+          footerValueColumn: 8, // "Kâr" sütunu
+          footer: [
+            { label: "Toplam Gelir", value: report.totals.gelir },
+            { label: "Tedarikçi Gideri", value: report.totals.tedarikciGideri },
+            { label: "Yakıt + Masraf", value: report.totals.yakit + report.totals.masraf },
+            { label: "Net Kâr", value: report.totals.kar },
+          ],
+        },
+      ]);
+      return xlsxResponse(buffer, `Kar_Analizi_${yil}-${String(ay).padStart(2, "0")}.xlsx`);
+    }
+
+    return NextResponse.json({ yil, ay, ...report });
   } catch (error) {
     const orgError = handleOrgError(error);
     if (orgError) return orgError;

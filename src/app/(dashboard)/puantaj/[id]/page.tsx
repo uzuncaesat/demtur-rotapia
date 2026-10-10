@@ -32,7 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Layers, Save, Trash2 } from "lucide-react";
+import { FileSpreadsheet, Layers, Save, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { BackButton } from "@/components/layout/back-button";
 import { useToast } from "@/components/ui/use-toast";
@@ -352,6 +352,15 @@ export default function TimesheetDetailPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="outline" asChild>
+            <a
+              href={`/api/timesheets/${timesheet.id}/export`}
+              title={hasChanges ? "Kaydedilmemiş değişiklikler Excel'e dahil edilmez" : undefined}
+            >
+              <FileSpreadsheet className="w-4 h-4 mr-2" />
+              Excel
+            </a>
+          </Button>
           <Button
             type="button"
             variant="outline"

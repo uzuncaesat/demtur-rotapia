@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, TrendingUp } from "lucide-react";
+import { AlertTriangle, FileSpreadsheet, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -197,6 +198,16 @@ export default function MarginPage() {
       <PageHeader
         title="Kâr Analizi"
         description="Fabrika geliri ile tedarikçi ve özmal araç giderlerinin aylık karşılaştırması (KDV hariç)."
+        action={
+          hasData ? (
+            <Button variant="outline" asChild>
+              <a href={`/api/reports/margin?yil=${yil}&ay=${ay}&format=xlsx`}>
+                <FileSpreadsheet className="w-4 h-4 mr-2" />
+                Excel indir
+              </a>
+            </Button>
+          ) : undefined
+        }
       />
 
       <div className="mb-6 grid max-w-md grid-cols-2 gap-3">

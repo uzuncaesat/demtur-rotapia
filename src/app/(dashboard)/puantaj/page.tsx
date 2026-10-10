@@ -43,7 +43,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ClipboardList, MoreHorizontal, Trash2 } from "lucide-react";
+import { ClipboardList, FileSpreadsheet, MoreHorizontal, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 
@@ -384,6 +384,14 @@ export default function TimesheetPage() {
                 </SelectContent>
               </Select>
             </div>
+            {hasTimesheets ? (
+              <Button variant="outline" asChild>
+                <a href={`/api/timesheets/export?yil=${listFilterYil}&ay=${listFilterAy}`}>
+                  <FileSpreadsheet className="w-4 h-4 mr-2" />
+                  Excel&apos;e aktar
+                </a>
+              </Button>
+            ) : null}
           </div>
         </div>
 
