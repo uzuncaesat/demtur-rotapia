@@ -32,7 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FileSpreadsheet, History, Layers, Lock, Save, Trash2, Unlock } from "lucide-react";
+import { AlertTriangle, FileSpreadsheet, History, Layers, Lock, RefreshCw, Save, Trash2, Unlock } from "lucide-react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { BackButton } from "@/components/layout/back-button";
@@ -104,6 +104,13 @@ async function saveEntries(
   });
   if (!res.ok) throw new Error("Girişler kaydedilemedi");
   return res.json();
+}
+
+async function syncTimesheetPrices(timesheetId: string): Promise<{ updated: number }> {
+  const res = await fetch(`/api/timesheets/${timesheetId}/sync-prices`, { method: "POST" });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error || "Fiyatlar güncellenemedi");
+  return body;
 }
 
 async function setTimesheetLock(timesheetId: string, locked: boolean) {
@@ -227,6 +234,18 @@ export default function TimesheetDetailPage() {
     },
   });
 
+  const syncPricesMutation = useMutation({
+    mutationFn: () => syncTimesheetPrices(id),
+    onSuccess: ({ updated }) => {
+      queryClient.invalidateQueries({ queryKey: ["timesheet", id] });
+      queryClient.invalidateQueries({ queryKey: ["timesheets"] });
+      toast({ title: "Fiyatlar güncellendi", description: `${updated} giriş güncel güzergah fiyatına çekildi.` });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Hata", description: error.message, variant: "destructive" });
+    },
+  });
+
   const lockMutation = useMutation({
     mutationFn: (locked: boolean) => setTimesheetLock(id, locked),
     onSuccess: (_data, locked) => {
@@ -340,6 +359,27 @@ export default function TimesheetDetailPage() {
     return dow === 0 || dow === 6;
   };
 
+  // Fiyat kaynağı: kayıtlı (snapshot) fiyat — PDF/Excel/kâr raporuyla aynı.
+  // Henüz kaydedilmemiş hücreler güncel güzergah fiyatıyla kaydedileceği için güncel fiyatla hesaplanır.
+  const savedPrices = new Map<string, { birimFiyat: number; kdvOrani: number }>();
+  timesheet.entries.forEach((entry) => {
+    savedPrices.set(`${entry.routeId}-${new Date(entry.tarih).getDate()}`, {
+      birimFiyat: entry.birimFiyatSnapshot,
+      kdvOrani: entry.kdvOraniSnapshot,
+    });
+  });
+  const cellPrice = (route: Route, day: number) =>
+    savedPrices.get(`${route.id}-${day}`) ?? { birimFiyat: route.birimFiyat, kdvOrani: route.kdvOrani };
+
+  // Kayıtlı fiyatı güncel fiyattan farklı kalmış güzergahlar
+  const staleRoutes = (routes ?? []).flatMap((route) => {
+    const saved = Array.from(
+      new Set(timesheet.entries.filter((e) => e.routeId === route.id).map((e) => e.birimFiyatSnapshot))
+    );
+    const differs = saved.some((price) => price !== route.birimFiyat);
+    return differs ? [{ route, saved }] : [];
+  });
+
   // Calculate totals
   const calculateRouteTotal = (routeId: string) => {
     let total = 0;
@@ -353,18 +393,21 @@ export default function TimesheetDetailPage() {
   const calculateRouteAmount = (routeId: string) => {
     const route = routes?.find((r) => r.id === routeId);
     if (!route) return 0;
-    return calculateRouteTotal(routeId) * route.birimFiyat;
+    let amount = 0;
+    for (let day = 1; day <= daysInMonth; day++) {
+      amount += (gridData.get(`${routeId}-${day}`) || 0) * cellPrice(route, day).birimFiyat;
+    }
+    return amount;
   };
 
-  const allEntries = routes?.flatMap((route) => {
-    const total = calculateRouteTotal(route.id);
-    if (total === 0) return [];
-    return [{
-      seferSayisi: total,
-      birimFiyatSnapshot: route.birimFiyat,
-      kdvOraniSnapshot: route.kdvOrani,
-    }];
-  }) || [];
+  const allEntries = (routes ?? []).flatMap((route) =>
+    days.flatMap((day) => {
+      const seferSayisi = gridData.get(`${route.id}-${day}`) || 0;
+      if (seferSayisi === 0) return [];
+      const price = cellPrice(route, day);
+      return [{ seferSayisi, birimFiyatSnapshot: price.birimFiyat, kdvOraniSnapshot: price.kdvOrani }];
+    })
+  );
 
   const totals = calculateTimesheetTotals(allEntries.length > 0 ? allEntries : [{ seferSayisi: 0, birimFiyatSnapshot: 0, kdvOraniSnapshot: 20 }]);
 
@@ -485,6 +528,44 @@ export default function TimesheetDetailPage() {
         </Card>
       </div>
 
+      {staleRoutes.length > 0 ? (
+        <Card className="mb-6 border-amber-500/40">
+          <CardContent className="flex flex-col gap-3 p-4 text-sm sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex gap-3">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+              <div className="space-y-1">
+                <p className="font-medium">Bu puantajda kayıtlı fiyat, güzergahın güncel fiyatından farklı.</p>
+                <ul className="text-xs text-muted-foreground">
+                  {staleRoutes.map(({ route, saved }) => (
+                    <li key={route.id}>
+                      {route.ad}: kayıtlı {saved.map(formatCurrency).join(", ")} → güncel {formatCurrency(route.birimFiyat)}
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-muted-foreground">
+                  {isLocked
+                    ? "Puantaj kilitli olduğu için kilitlendiği fiyatla sabit kalır. Tutarlar ve raporlar kayıtlı fiyatı kullanır."
+                    : "Tutarlar ve raporlar kayıtlı fiyatı kullanır. Güncel fiyatın geçerli olması için fiyatları güncelleyin."}
+                </p>
+              </div>
+            </div>
+            {!isLocked ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onClick={() => syncPricesMutation.mutate()}
+                disabled={syncPricesMutation.isPending || hasChanges}
+                title={hasChanges ? "Önce değişiklikleri kaydedin" : undefined}
+              >
+                <RefreshCw className={`w-4 h-4 mr-2 ${syncPricesMutation.isPending ? "animate-spin" : ""}`} />
+                Güncel fiyata çek
+              </Button>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
+
       {/* Grid Table */}
       <Card className="mb-6">
         <CardHeader className="flex flex-row items-center justify-between">
@@ -554,7 +635,19 @@ export default function TimesheetDetailPage() {
                         {route.ad}
                       </td>
                       <td className="border p-2 text-right text-muted-foreground">
-                        {formatCurrency(route.birimFiyat)}
+                        {(() => {
+                          const stale = staleRoutes.find((s) => s.route.id === route.id);
+                          if (!stale) return formatCurrency(route.birimFiyat);
+                          return (
+                            <span
+                              className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400"
+                              title={`Kayıtlı: ${stale.saved.map(formatCurrency).join(", ")} — Güncel: ${formatCurrency(route.birimFiyat)}`}
+                            >
+                              <AlertTriangle className="h-3 w-3" />
+                              {stale.saved.length === 1 ? formatCurrency(stale.saved[0]) : "Karışık"}
+                            </span>
+                          );
+                        })()}
                       </td>
                       {days.map((day) => {
                         const key = `${route.id}-${day}`;

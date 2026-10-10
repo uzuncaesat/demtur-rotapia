@@ -18,8 +18,21 @@ export type AuditEntity =
 
 export type AuditChanges = Record<string, { from: unknown; to: unknown }>;
 
-// Bu alanların değerleri log'da şifreli saklanır (DB'deki fiyat şifrelemesiyle tutarlı)
+// Bu alanların değerleri log'da şifreli saklanır (DB'deki fiyat şifrelemesiyle tutarlı).
+// Anahtar "alan|açıklama" biçiminde olabilir (örn. "birimFiyat|KÖRFEZ (52 sefer)"); tür "|" öncesinden okunur.
 export const AUDIT_PRICE_FIELDS = new Set(["birimFiyat", "fabrikaFiyati", "fiyat"]);
+
+export function isAuditPriceField(key: string) {
+  return AUDIT_PRICE_FIELDS.has(key.split("|")[0]);
+}
+
+/** Fiyat değişikliğini log için şifreli kayıt haline getirir */
+export function encryptedPriceChange(from: number | null, to: number | null) {
+  return {
+    from: from == null ? null : encryptPrice(from),
+    to: to == null ? null : encryptPrice(to),
+  };
+}
 
 interface AuditSession {
   user: { id: string; name?: string | null; email?: string | null; organizationId?: string | null };
@@ -62,7 +75,7 @@ export function decryptAuditChanges(changes: unknown): AuditChanges | null {
   if (!changes || typeof changes !== "object") return null;
   const result: AuditChanges = {};
   for (const [field, value] of Object.entries(changes as AuditChanges)) {
-    if (AUDIT_PRICE_FIELDS.has(field)) {
+    if (isAuditPriceField(field)) {
       const dec = (v: unknown) => {
         if (typeof v !== "string") return v ?? null;
         try {

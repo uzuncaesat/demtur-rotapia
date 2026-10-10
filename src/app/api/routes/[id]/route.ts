@@ -113,12 +113,30 @@ export async function PUT(
       },
       ["ad", "baslangicNoktasi", "bitisNoktasi", "km", "kdvOrani", "birimFiyat", "fabrikaFiyati"]
     );
+    // Kural: güncel güzergah fiyatı geçerlidir. Fiyat değişince kilitsiz (açık) puantajlardaki
+    // kayıtlı fiyatlar yeni fiyata çekilir; kilitli (kapatılmış) aylar kilitlendiği fiyatla kalır.
+    const priceChanged = Boolean(changes && (changes.birimFiyat || changes.fabrikaFiyati || changes.kdvOrani));
+    let syncedEntries = 0;
+    if (priceChanged) {
+      const result = await prisma.timesheetEntry.updateMany({
+        where: { routeId: route.id, timesheet: { lockedAt: null } },
+        data: {
+          birimFiyatSnapshot: route.birimFiyat,
+          fabrikaFiyatSnapshot: route.fabrikaFiyati,
+          kdvOraniSnapshot: route.kdvOrani,
+        },
+      });
+      syncedEntries = result.count;
+    }
+
     if (changes) {
       await logAudit(session, {
         action: "UPDATE",
         entity: "ROUTE",
         entityId: route.id,
-        summary: `"${route.ad}" güzergahı güncellendi`,
+        summary: `"${route.ad}" güzergahı güncellendi${
+          syncedEntries > 0 ? ` — açık puantajlarda ${syncedEntries} sefer girişi yeni fiyata güncellendi` : ""
+        }`,
         changes,
       });
     }

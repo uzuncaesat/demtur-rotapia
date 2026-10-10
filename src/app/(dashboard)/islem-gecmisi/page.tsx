@@ -106,7 +106,15 @@ const FIELD_LABELS: Record<string, string> = {
 
 const PRICE_FIELDS = new Set(["birimFiyat", "fabrikaFiyati", "fiyat"]);
 
-function formatValue(field: string, value: unknown): string {
+// Anahtar "alan|açıklama" olabilir (örn. "birimFiyat|KÖRFEZ (52 sefer)")
+function fieldLabel(key: string): string {
+  const [base, detail] = key.split("|");
+  const label = FIELD_LABELS[base] ?? base;
+  return detail ? `${label} — ${detail}` : label;
+}
+
+function formatValue(key: string, value: unknown): string {
+  const field = key.split("|")[0];
   if (value === null || value === undefined || value === "") return "—";
   if (PRICE_FIELDS.has(field) && typeof value === "number") return formatCurrency(value);
   if (field === "ownership") return value === "OWNED" ? "Özmal" : "Kiralık";
@@ -227,7 +235,7 @@ function AuditLogContent() {
                             <ul className="mt-1.5 space-y-0.5 text-xs text-muted-foreground">
                               {Object.entries(log.changes).map(([field, value]) => (
                                 <li key={field}>
-                                  <span className="font-medium text-foreground">{FIELD_LABELS[field] ?? field}:</span>{" "}
+                                  <span className="font-medium text-foreground">{fieldLabel(field)}:</span>{" "}
                                   <span className="line-through decoration-muted-foreground/50">
                                     {formatValue(field, value.from)}
                                   </span>{" "}
