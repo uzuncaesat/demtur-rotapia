@@ -51,7 +51,8 @@ function formatDate(date: Date): string {
 
 export async function GET(req: NextRequest) {
   try {
-    const { session, error: authError } = await requireAuth();
+    // Tedarikçi portalı kendi hakediş raporunu buradan alır (aşağıda kendi supplierId'sine zorlanır)
+    const { session, error: authError } = await requireAuth({ allowSupplier: true });
     if (authError) return authError;
 
     const { searchParams } = new URL(req.url);
