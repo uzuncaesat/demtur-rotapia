@@ -24,6 +24,7 @@ import {
   Fuel,
   Wrench,
   MessageSquare,
+  TrendingUp,
 } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { useTheme } from "next-themes";
@@ -53,6 +54,7 @@ const menuItems = [
   { href: "/giderler", label: "Giderler", icon: Wrench },
   { href: "/sms", label: "SMS", icon: MessageSquare },
   { href: "/raporlar", label: "Raporlar", icon: FileText },
+  { href: "/kar-analizi", label: "Kâr Analizi", icon: TrendingUp, adminOnly: true },
   { href: "/bildirimler", label: "Bildirimler", icon: Bell },
   {
     href: "/ayarlar/abonelik",

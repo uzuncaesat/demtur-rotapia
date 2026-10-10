@@ -1,0 +1,305 @@
+"use client";
+
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { AlertTriangle, TrendingUp } from "lucide-react";
+import { PageHeader } from "@/components/layout/page-header";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { cn, formatCurrency } from "@/lib/utils";
+import type { MarginProjectRow, MarginReport, MarginVehicleRow } from "@/lib/margin";
+
+const monthNames = [
+  "Ocak",
+  "Şubat",
+  "Mart",
+  "Nisan",
+  "Mayıs",
+  "Haziran",
+  "Temmuz",
+  "Ağustos",
+  "Eylül",
+  "Ekim",
+  "Kasım",
+  "Aralık",
+];
+
+async function fetchMargin(yil: number, ay: number): Promise<MarginReport> {
+  const res = await fetch(`/api/reports/margin?yil=${yil}&ay=${ay}`);
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error || "Kâr raporu yüklenemedi");
+  return body;
+}
+
+function formatPercent(value: number | null): string {
+  if (value == null) return "—";
+  return `%${value.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}`;
+}
+
+function karClass(value: number) {
+  return value < 0 ? "text-destructive" : value > 0 ? "text-emerald-600 dark:text-emerald-400" : "";
+}
+
+function StatCard({
+  label,
+  value,
+  hint,
+  className,
+  loading,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  className?: string;
+  loading?: boolean;
+}) {
+  return (
+    <Card>
+      <CardContent className="p-5">
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        {loading ? (
+          <Skeleton className="mt-2 h-7 w-28" />
+        ) : (
+          <p className={cn("mt-1 text-2xl font-semibold tabular-nums", className)}>{value}</p>
+        )}
+        {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+function MissingBadge({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <Badge variant="warning" className="ml-2">
+      {count} eksik fiyat
+    </Badge>
+  );
+}
+
+function ProjectTable({ rows }: { rows: MarginProjectRow[] }) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Proje</TableHead>
+            <TableHead className="text-right">Sefer</TableHead>
+            <TableHead className="text-right">Gelir</TableHead>
+            <TableHead className="text-right">Tedarikçi gideri</TableHead>
+            <TableHead className="text-right">Kâr</TableHead>
+            <TableHead className="text-right">Marj</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((r) => (
+            <TableRow key={r.projectId}>
+              <TableCell className="font-medium">
+                {r.projectAd}
+                <MissingBadge count={r.eksikFabrikaFiyati} />
+              </TableCell>
+              <TableCell className="text-right tabular-nums">{r.sefer}</TableCell>
+              <TableCell className="text-right tabular-nums">{formatCurrency(r.gelir)}</TableCell>
+              <TableCell className="text-right tabular-nums">{formatCurrency(r.tedarikciGideri)}</TableCell>
+              <TableCell className={cn("text-right font-medium tabular-nums", karClass(r.kar))}>
+                {formatCurrency(r.kar)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">{formatPercent(r.marj)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+function VehicleTable({ rows }: { rows: MarginVehicleRow[] }) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Araç</TableHead>
+            <TableHead>Tedarikçi</TableHead>
+            <TableHead className="text-right">Sefer</TableHead>
+            <TableHead className="text-right">Gelir</TableHead>
+            <TableHead className="text-right">Tedarikçi gideri</TableHead>
+            <TableHead className="text-right">Yakıt</TableHead>
+            <TableHead className="text-right">Masraf</TableHead>
+            <TableHead className="text-right">Kâr</TableHead>
+            <TableHead className="text-right">Marj</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((r) => (
+            <TableRow key={r.vehicleId}>
+              <TableCell className="font-medium">
+                {r.plaka}
+                <MissingBadge count={r.eksikFabrikaFiyati} />
+              </TableCell>
+              <TableCell className="text-muted-foreground">
+                {r.ownership === "OWNED" ? <Badge variant="primary">Özmal</Badge> : r.supplierAd ?? "—"}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">{r.sefer}</TableCell>
+              <TableCell className="text-right tabular-nums">{formatCurrency(r.gelir)}</TableCell>
+              <TableCell className="text-right tabular-nums">{formatCurrency(r.tedarikciGideri)}</TableCell>
+              <TableCell className="text-right tabular-nums">{r.yakit ? formatCurrency(r.yakit) : "—"}</TableCell>
+              <TableCell className="text-right tabular-nums">{r.masraf ? formatCurrency(r.masraf) : "—"}</TableCell>
+              <TableCell className={cn("text-right font-medium tabular-nums", karClass(r.kar))}>
+                {formatCurrency(r.kar)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">{formatPercent(r.marj)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+export default function MarginPage() {
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const [yil, setYil] = useState(currentYear);
+  const [ay, setAy] = useState(now.getMonth() + 1);
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["margin-report", yil, ay],
+    queryFn: () => fetchMargin(yil, ay),
+  });
+
+  const totals = data?.totals;
+  const ozmalGider = totals ? totals.yakit + totals.masraf : 0;
+  const hasData = (data?.vehicles.length ?? 0) > 0;
+
+  return (
+    <div>
+      <PageHeader
+        title="Kâr Analizi"
+        description="Fabrika geliri ile tedarikçi ve özmal araç giderlerinin aylık karşılaştırması (KDV hariç)."
+      />
+
+      <div className="mb-6 grid max-w-md grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-xs font-medium">Yıl</Label>
+          <Select value={yil.toString()} onValueChange={(v) => setYil(parseInt(v))}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[currentYear - 1, currentYear, currentYear + 1].map((year) => (
+                <SelectItem key={year} value={year.toString()}>
+                  {year}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs font-medium">Ay</Label>
+          <Select value={ay.toString()} onValueChange={(v) => setAy(parseInt(v))}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {monthNames.map((month, idx) => (
+                <SelectItem key={idx + 1} value={(idx + 1).toString()}>
+                  {month}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {error ? (
+        <Card>
+          <CardContent className="p-6 text-sm text-destructive">{(error as Error).message}</CardContent>
+        </Card>
+      ) : (
+        <>
+          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <StatCard label="Fabrika geliri" value={formatCurrency(totals?.gelir ?? 0)} loading={isLoading} />
+            <StatCard
+              label="Tedarikçi gideri"
+              value={formatCurrency(totals?.tedarikciGideri ?? 0)}
+              loading={isLoading}
+            />
+            <StatCard
+              label="Özmal yakıt + masraf"
+              value={formatCurrency(ozmalGider)}
+              hint="Girildiği gibi (KDV dahil olabilir)"
+              loading={isLoading}
+            />
+            <StatCard
+              label="Net kâr"
+              value={formatCurrency(totals?.kar ?? 0)}
+              className={karClass(totals?.kar ?? 0)}
+              loading={isLoading}
+            />
+            <StatCard label="Marj" value={formatPercent(totals?.marj ?? null)} loading={isLoading} />
+          </div>
+
+          {totals && totals.eksikFabrikaFiyati > 0 ? (
+            <Card className="mb-6 border-amber-500/40">
+              <CardContent className="flex items-start gap-3 p-4 text-sm">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                <p>
+                  <span className="font-medium">{totals.eksikFabrikaFiyati}</span> sefer/ek işte fabrika
+                  fiyatı tanımlı değil. Bu kalemlerde gelir, tedarikçi fiyatına eşit kabul edildi (kâr 0).
+                  Doğru sonuç için ilgili güzergahlara fabrika fiyatı girin.
+                </p>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {isLoading ? (
+            <TableSkeleton columns={6} />
+          ) : !hasData ? (
+            <EmptyState
+              icon={TrendingUp}
+              title="Bu dönem için veri yok"
+              description={`${monthNames[ay - 1]} ${yil} döneminde puantaj, onaylı ek iş, yakıt veya gider kaydı bulunmuyor.`}
+            />
+          ) : (
+            <Tabs defaultValue="projects">
+              <TabsList>
+                <TabsTrigger value="projects">Proje bazlı</TabsTrigger>
+                <TabsTrigger value="vehicles">Araç bazlı</TabsTrigger>
+              </TabsList>
+              <TabsContent value="projects" className="mt-4">
+                <ProjectTable rows={data!.projects} />
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Proje kârına özmal araçların yakıt/masrafı dahil değildir; bunlar araç bazlı görünümde düşülür.
+                </p>
+              </TabsContent>
+              <TabsContent value="vehicles" className="mt-4">
+                <VehicleTable rows={data!.vehicles} />
+              </TabsContent>
+            </Tabs>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
