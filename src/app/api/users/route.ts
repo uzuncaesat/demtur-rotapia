@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { requireAdminAuth, getOrgFilter, getOrgId } from "@/lib/api-auth";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -95,6 +96,13 @@ export async function POST(req: NextRequest) {
         role: true,
         createdAt: true,
       },
+    });
+
+    await logAudit(auth.session, {
+      action: "CREATE",
+      entity: "USER",
+      entityId: user.id,
+      summary: `${user.name} (${user.email}) kullanıcısı ${user.role} rolüyle eklendi`,
     });
 
     return NextResponse.json(user, { status: 201 });

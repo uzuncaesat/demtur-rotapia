@@ -4,6 +4,8 @@ import { extraWorkSchema } from "@/lib/validations/extra-work";
 import { requireAuth, requireFactoryPriceEditAuth, getOrgFilter, getOrgId } from "@/lib/api-auth";
 import { canEditFactoryPrice } from "@/lib/auth";
 import { belongsToOrg } from "@/lib/org-access";
+import { decryptPrice } from "@/lib/price-crypto";
+import { diffFields, logAudit } from "@/lib/audit";
 import { encryptExtraWorkPrices } from "@/lib/price-repository";
 import { mapExtraWorkForClient } from "@/lib/price-sanitize";
 
@@ -90,6 +92,13 @@ export async function PATCH(
         project: { select: { id: true, ad: true } },
         approvedBy: { select: { id: true, name: true } },
       },
+    });
+
+    await logAudit(session, {
+      action: "APPROVE",
+      entity: "EXTRA_WORK",
+      entityId: extraWork.id,
+      summary: `Ek iş onaylandı: ${extraWork.project.ad} / ${extraWork.vehicle.plaka} — ${extraWork.aciklama}`,
     });
 
     return NextResponse.json(mapExtraWorkForClient(extraWork, session!));
@@ -180,6 +189,31 @@ export async function PUT(
       },
     });
 
+    const changes = diffFields(
+      {
+        ...existing,
+        fiyat: decryptPrice(existing.fiyat),
+        fabrikaFiyati: decryptPrice(existing.fabrikaFiyati),
+      },
+      {
+        ...validated,
+        tarih: new Date(validated.tarih),
+        fabrikaFiyati: canEditFactoryPrice(session!.user.role)
+          ? validated.fabrikaFiyati
+          : decryptPrice(existing.fabrikaFiyati),
+      },
+      ["tarih", "aciklama", "fiyat", "fabrikaFiyati", "supplierId", "vehicleId", "projectId"]
+    );
+    if (changes) {
+      await logAudit(session, {
+        action: "UPDATE",
+        entity: "EXTRA_WORK",
+        entityId: extraWork.id,
+        summary: `Ek iş güncellendi: ${extraWork.project.ad} / ${extraWork.vehicle.plaka} — ${extraWork.aciklama}`,
+        changes,
+      });
+    }
+
     return NextResponse.json(mapExtraWorkForClient(extraWork, session!));
   } catch (error) {
     console.error("Extra work update error:", error);
@@ -218,6 +252,13 @@ export async function DELETE(
 
     await prisma.extraWork.delete({
       where: { id: params.id },
+    });
+
+    await logAudit(session, {
+      action: "DELETE",
+      entity: "EXTRA_WORK",
+      entityId: existing.id,
+      summary: `Ek iş silindi: ${existing.aciklama} (${new Intl.DateTimeFormat("tr-TR").format(existing.tarih)})`,
     });
 
     return NextResponse.json({ success: true });

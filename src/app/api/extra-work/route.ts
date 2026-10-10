@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { extraWorkSchema } from "@/lib/validations/extra-work";
 import { requireAuth, requireFactoryPriceEditAuth, getOrgFilter, getOrgId, handleOrgError } from "@/lib/api-auth";
 import { belongsToOrg } from "@/lib/org-access";
+import { logAudit } from "@/lib/audit";
 import { encryptExtraWorkPrices } from "@/lib/price-repository";
 import { mapExtraWorkForClient, mapExtraWorksForClient } from "@/lib/price-sanitize";
 
@@ -122,6 +123,15 @@ export async function POST(req: NextRequest) {
           select: { id: true, name: true },
         },
       },
+    });
+
+    await logAudit(session, {
+      action: "CREATE",
+      entity: "EXTRA_WORK",
+      entityId: extraWork.id,
+      summary: `Ek iş eklendi: ${extraWork.project.ad} / ${extraWork.vehicle.plaka} — ${extraWork.aciklama}${
+        isAdmin ? " (otomatik onaylı)" : ""
+      }`,
     });
 
     return NextResponse.json(mapExtraWorkForClient(extraWork, session!), { status: 201 });

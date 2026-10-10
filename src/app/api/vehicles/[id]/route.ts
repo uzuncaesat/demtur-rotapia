@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { diffFields, logAudit } from "@/lib/audit";
 import { vehicleSchema } from "@/lib/validations";
 import { requireAuth, getOrgFilter } from "@/lib/api-auth";
 import { mapRouteForClient } from "@/lib/price-sanitize";
@@ -128,6 +129,17 @@ export async function PUT(
       },
     });
 
+    const changes = existingForOrg ? diffFields(existingForOrg, vehicle, ["plaka", "marka", "model", "kisiSayisi", "ownership", "supplierId", "driverId", "ruhsatBitis", "sigortaBitis", "muayeneBitis", "koltukSigortasiBitis", "calismaRuhsatiBitis"]) : null;
+    if (changes) {
+      await logAudit(session, {
+        action: "UPDATE",
+        entity: "VEHICLE",
+        entityId: vehicle.id,
+        summary: `"${vehicle.plaka}" aracı güncellendi`,
+        changes,
+      });
+    }
+
     return NextResponse.json(vehicle);
   } catch (error: unknown) {
     console.error("Vehicle PUT error:", error);
@@ -170,6 +182,17 @@ export async function PATCH(
       },
     });
 
+    const changes = existingForOrg ? diffFields(existingForOrg, vehicle, ["plaka", "marka", "model", "kisiSayisi", "ownership", "supplierId", "driverId", "ruhsatBitis", "sigortaBitis", "muayeneBitis", "koltukSigortasiBitis", "calismaRuhsatiBitis"]) : null;
+    if (changes) {
+      await logAudit(session, {
+        action: "UPDATE",
+        entity: "VEHICLE",
+        entityId: vehicle.id,
+        summary: `"${vehicle.plaka}" aracı güncellendi`,
+        changes,
+      });
+    }
+
     return NextResponse.json(vehicle);
   } catch (error: unknown) {
     console.error("Vehicle PATCH error:", error);
@@ -202,6 +225,13 @@ export async function DELETE(
 
     await prisma.vehicle.delete({
       where: { id: params.id },
+    });
+
+    await logAudit(session, {
+      action: "DELETE",
+      entity: "VEHICLE",
+      entityId: params.id,
+      summary: `"${existingForOrg?.plaka ?? params.id}" aracı silindi`,
     });
 
     return NextResponse.json({ success: true });

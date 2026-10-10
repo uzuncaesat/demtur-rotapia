@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { diffFields, logAudit } from "@/lib/audit";
 import { driverSchema } from "@/lib/validations";
 import { requireAuth, getOrgFilter, getOrgId } from "@/lib/api-auth";
 
@@ -46,6 +47,13 @@ export async function POST(req: NextRequest) {
 
     const driver = await prisma.driver.create({
       data: { ...validatedData, organizationId: getOrgId(session!) },
+    });
+
+    await logAudit(session, {
+      action: "CREATE",
+      entity: "DRIVER",
+      entityId: driver.id,
+      summary: `"${driver.adSoyad}" şoförü eklendi`,
     });
 
     return NextResponse.json(driver, { status: 201 });

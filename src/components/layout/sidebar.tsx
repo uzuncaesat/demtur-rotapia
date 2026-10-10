@@ -25,6 +25,7 @@ import {
   Wrench,
   MessageSquare,
   TrendingUp,
+  History,
 } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { useTheme } from "next-themes";
@@ -66,6 +67,12 @@ const menuItems = [
     href: "/kullanicilar",
     label: "Kullanıcılar",
     icon: UserCog,
+    adminOnly: true,
+  },
+  {
+    href: "/islem-gecmisi",
+    label: "İşlem Geçmişi",
+    icon: History,
     adminOnly: true,
   },
 ];

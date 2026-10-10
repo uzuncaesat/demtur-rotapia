@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { diffFields, logAudit } from "@/lib/audit";
 import { driverSchema } from "@/lib/validations";
 import { requireAuth, getOrgFilter } from "@/lib/api-auth";
 
@@ -69,6 +70,17 @@ export async function PUT(
       data: validatedData,
     });
 
+    const changes = existing ? diffFields(existing, driver, ["adSoyad", "telefon", "ehliyetSinifi", "email"]) : null;
+    if (changes) {
+      await logAudit(session, {
+        action: "UPDATE",
+        entity: "DRIVER",
+        entityId: driver.id,
+        summary: `"${driver.adSoyad}" şoförü güncellendi`,
+        changes,
+      });
+    }
+
     return NextResponse.json(driver);
   } catch (error: unknown) {
     console.error("Driver PUT error:", error);
@@ -101,6 +113,13 @@ export async function DELETE(
 
     await prisma.driver.delete({
       where: { id: params.id },
+    });
+
+    await logAudit(session, {
+      action: "DELETE",
+      entity: "DRIVER",
+      entityId: params.id,
+      summary: `"${existing?.adSoyad ?? params.id}" şoförü silindi`,
     });
 
     return NextResponse.json({ success: true });

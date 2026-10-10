@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { routeSchema } from "@/lib/validations";
 import { requireAuth, requireFactoryPriceEditAuth, getOrgFilter, getOrgId, handleOrgError } from "@/lib/api-auth";
 import { findOrgProject } from "@/lib/org-access";
+import { logAudit } from "@/lib/audit";
 import { encryptRoutePrices } from "@/lib/price-repository";
 import { mapRouteForClient, mapRoutesForClient } from "@/lib/price-sanitize";
 
@@ -104,6 +105,13 @@ export async function POST(req: NextRequest) {
       include: {
         project: true,
       },
+    });
+
+    await logAudit(session, {
+      action: "CREATE",
+      entity: "ROUTE",
+      entityId: route.id,
+      summary: `"${route.ad}" güzergahı oluşturuldu (${route.project.ad})`,
     });
 
     return NextResponse.json(

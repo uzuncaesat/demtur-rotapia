@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdminAuth, getOrgId, handleOrgError } from "@/lib/api-auth";
 import { findOrgUser } from "@/lib/org-access";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +63,16 @@ export async function PATCH(
       },
     });
 
+    if (targetUser.role !== user.role) {
+      await logAudit(auth.session, {
+        action: "UPDATE",
+        entity: "USER",
+        entityId: user.id,
+        summary: `${user.email} kullanıcısının rolü değiştirildi`,
+        changes: { role: { from: targetUser.role, to: user.role } },
+      });
+    }
+
     return NextResponse.json(user);
   } catch (error) {
     const orgError = handleOrgError(error);
@@ -118,6 +129,13 @@ export async function DELETE(
 
     await prisma.user.delete({
       where: { id },
+    });
+
+    await logAudit(auth.session, {
+      action: "DELETE",
+      entity: "USER",
+      entityId: id,
+      summary: `${targetUser.email} kullanıcısı silindi`,
     });
 
     return NextResponse.json({ success: true });

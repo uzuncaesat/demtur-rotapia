@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { diffFields, logAudit } from "@/lib/audit";
 import { supplierSchema } from "@/lib/validations";
 import { requireAuth, getOrgFilter } from "@/lib/api-auth";
 
@@ -66,6 +67,17 @@ export async function PUT(
       data: validatedData,
     });
 
+    const changes = existing ? diffFields(existing, supplier, ["firmaAdi", "vergiNo", "vergiDairesi", "telefon", "email", "adres"]) : null;
+    if (changes) {
+      await logAudit(session, {
+        action: "UPDATE",
+        entity: "SUPPLIER",
+        entityId: supplier.id,
+        summary: `"${supplier.firmaAdi}" tedarikçisi güncellendi`,
+        changes,
+      });
+    }
+
     return NextResponse.json(supplier);
   } catch (error: unknown) {
     console.error("Supplier PUT error:", error);
@@ -98,6 +110,13 @@ export async function DELETE(
 
     await prisma.supplier.delete({
       where: { id: params.id },
+    });
+
+    await logAudit(session, {
+      action: "DELETE",
+      entity: "SUPPLIER",
+      entityId: params.id,
+      summary: `"${existing?.firmaAdi ?? params.id}" tedarikçisi silindi`,
     });
 
     return NextResponse.json({ success: true });

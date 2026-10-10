@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { diffFields, logAudit } from "@/lib/audit";
 import { vehicleSchema } from "@/lib/validations";
 import { requireAuth, getOrgFilter, getOrgId } from "@/lib/api-auth";
 
@@ -88,6 +89,13 @@ export async function POST(req: NextRequest) {
         supplier: true,
         driver: true,
       },
+    });
+
+    await logAudit(session, {
+      action: "CREATE",
+      entity: "VEHICLE",
+      entityId: vehicle.id,
+      summary: `"${vehicle.plaka}" aracı eklendi`,
     });
 
     return NextResponse.json(vehicle, { status: 201 });

@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, getOrgFilter, handleOrgError } from "@/lib/api-auth";
 import { notifySupplier } from "@/lib/notifications";
+import { logAudit } from "@/lib/audit";
 
 const monthNames = [
   "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
@@ -25,7 +26,11 @@ export async function POST(req: NextRequest) {
 
     const toLock = await prisma.timesheet.findMany({
       where: { yil, ay, lockedAt: null, project: { ...getOrgFilter(session!) } },
-      select: { id: true, vehicle: { select: { supplierId: true } } },
+      select: {
+        id: true,
+        project: { select: { ad: true } },
+        vehicle: { select: { plaka: true, supplierId: true } },
+      },
     });
 
     if (toLock.length === 0) {
@@ -36,6 +41,15 @@ export async function POST(req: NextRequest) {
       where: { id: { in: toLock.map((t) => t.id) } },
       data: { lockedAt: new Date(), lockedById: session!.user.id },
     });
+
+    for (const t of toLock) {
+      await logAudit(session, {
+        action: "LOCK",
+        entity: "TIMESHEET",
+        entityId: t.id,
+        summary: `${t.project.ad} / ${t.vehicle.plaka} ${ay}.${yil} puantajı kilitlendi (dönem kapatma)`,
+      });
+    }
 
     const supplierIds = Array.from(
       new Set(toLock.map((t) => t.vehicle.supplierId).filter((id): id is string => Boolean(id)))

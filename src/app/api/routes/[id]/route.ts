@@ -5,6 +5,8 @@ import { requireAuth, requireFactoryPriceEditAuth, getOrgFilter, getOrgId, handl
 import { findOrgRoute } from "@/lib/org-access";
 import { encryptRoutePrices } from "@/lib/price-repository";
 import { canEditFactoryPrice } from "@/lib/auth";
+import { decryptPrice } from "@/lib/price-crypto";
+import { diffFields, logAudit } from "@/lib/audit";
 import { mapRouteForClient } from "@/lib/price-sanitize";
 
 // GET - Tek güzergah detayı
@@ -102,6 +104,25 @@ export async function PUT(
       },
     });
 
+    const canEditFactory = canEditFactoryPrice(session!.user.role);
+    const changes = diffFields(
+      { ...existing, birimFiyat: decryptPrice(existing.birimFiyat), fabrikaFiyati: decryptPrice(existing.fabrikaFiyati) },
+      {
+        ...validatedData,
+        fabrikaFiyati: canEditFactory ? validatedData.fabrikaFiyati : decryptPrice(existing.fabrikaFiyati),
+      },
+      ["ad", "baslangicNoktasi", "bitisNoktasi", "km", "kdvOrani", "birimFiyat", "fabrikaFiyati"]
+    );
+    if (changes) {
+      await logAudit(session, {
+        action: "UPDATE",
+        entity: "ROUTE",
+        entityId: route.id,
+        summary: `"${route.ad}" güzergahı güncellendi`,
+        changes,
+      });
+    }
+
     return NextResponse.json(mapRouteForClient(route, session));
   } catch (error: unknown) {
     const orgError = handleOrgError(error);
@@ -139,6 +160,13 @@ export async function DELETE(
 
     await prisma.route.delete({
       where: { id: params.id },
+    });
+
+    await logAudit(session, {
+      action: "DELETE",
+      entity: "ROUTE",
+      entityId: existing.id,
+      summary: `"${existing.ad}" güzergahı silindi`,
     });
 
     return NextResponse.json({ success: true });

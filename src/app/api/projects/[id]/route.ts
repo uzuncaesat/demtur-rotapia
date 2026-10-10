@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { diffFields, logAudit } from "@/lib/audit";
 import { projectSchema } from "@/lib/validations";
 import { requireAuth, getOrgFilter } from "@/lib/api-auth";
 import { mapRouteForClient, mapRoutesForClient } from "@/lib/price-sanitize";
@@ -99,6 +100,17 @@ export async function PUT(
       },
     });
 
+    const changes = existing ? diffFields(existing, project, ["ad", "aciklama", "baslangicTarihi", "bitisTarihi"]) : null;
+    if (changes) {
+      await logAudit(session, {
+        action: "UPDATE",
+        entity: "PROJECT",
+        entityId: project.id,
+        summary: `"${project.ad}" projesi güncellendi`,
+        changes,
+      });
+    }
+
     return NextResponse.json(project);
   } catch (error: unknown) {
     console.error("Project PUT error:", error);
@@ -131,6 +143,13 @@ export async function DELETE(
 
     await prisma.project.delete({
       where: { id: params.id },
+    });
+
+    await logAudit(session, {
+      action: "DELETE",
+      entity: "PROJECT",
+      entityId: params.id,
+      summary: `"${existing?.ad ?? params.id}" projesi silindi`,
     });
 
     return NextResponse.json({ success: true });

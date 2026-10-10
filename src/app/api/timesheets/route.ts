@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { timesheetSchema } from "@/lib/validations";
 import { requireAuth, getOrgFilter, getOrgId, handleOrgError } from "@/lib/api-auth";
 import { findOrgProject, findOrgVehicle } from "@/lib/org-access";
+import { logAudit } from "@/lib/audit";
 import {
   decryptTimesheetEntryPrices,
   mapTimesheetEntriesForClient,
@@ -129,6 +130,13 @@ export async function POST(req: NextRequest) {
             include: { route: true },
           },
         },
+      });
+
+      await logAudit(session, {
+        action: "CREATE",
+        entity: "TIMESHEET",
+        entityId: timesheet.id,
+        summary: `${timesheet.project.ad} / ${timesheet.vehicle.plaka} ${timesheet.ay}.${timesheet.yil} puantajı açıldı`,
       });
     }
 

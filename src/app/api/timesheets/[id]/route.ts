@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, getOrgFilter, getOrgId, handleOrgError } from "@/lib/api-auth";
 import { findOrgTimesheet } from "@/lib/org-access";
 import { notifySupplier } from "@/lib/notifications";
+import { logAudit } from "@/lib/audit";
 import { mapTimesheetEntriesForClient } from "@/lib/price-sanitize";
 
 // GET - Tek puantaj detayı
@@ -84,6 +85,13 @@ export async function DELETE(
       where: { id: params.id },
     });
 
+    await logAudit(session, {
+      action: "DELETE",
+      entity: "TIMESHEET",
+      entityId: timesheet.id,
+      summary: `${timesheet.project.ad} / ${timesheet.vehicle.plaka} ${timesheet.ay}.${timesheet.yil} puantajı silindi`,
+    });
+
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     const orgError = handleOrgError(error);
@@ -152,6 +160,15 @@ export async function PATCH(
         ? { lockedAt: new Date(), lockedById: session!.user.id }
         : { lockedAt: null, lockedById: null },
       select: { id: true, lockedAt: true, lockedBy: { select: { name: true } } },
+    });
+
+    await logAudit(session, {
+      action: body.locked ? "LOCK" : "UNLOCK",
+      entity: "TIMESHEET",
+      entityId: timesheet.id,
+      summary: `${timesheet.project.ad} / ${timesheet.vehicle.plaka} ${timesheet.ay}.${timesheet.yil} puantajı ${
+        body.locked ? "kilitlendi" : "kilidi açıldı"
+      }`,
     });
 
     if (body.locked && timesheet.vehicle.supplierId) {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { diffFields, logAudit } from "@/lib/audit";
 import { projectSchema } from "@/lib/validations";
 import { requireAuth, getOrgFilter, getOrgId } from "@/lib/api-auth";
 
@@ -54,6 +55,13 @@ export async function POST(req: NextRequest) {
           : null,
         organizationId: getOrgId(session!),
       },
+    });
+
+    await logAudit(session, {
+      action: "CREATE",
+      entity: "PROJECT",
+      entityId: project.id,
+      summary: `"${project.ad}" projesi eklendi`,
     });
 
     return NextResponse.json(project, { status: 201 });

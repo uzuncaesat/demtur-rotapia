@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { diffFields, logAudit } from "@/lib/audit";
 import { supplierSchema } from "@/lib/validations";
 import { requireAuth, getOrgFilter, getOrgId } from "@/lib/api-auth";
 
@@ -40,6 +41,13 @@ export async function POST(req: NextRequest) {
 
     const supplier = await prisma.supplier.create({
       data: { ...validatedData, organizationId: getOrgId(session!) },
+    });
+
+    await logAudit(session, {
+      action: "CREATE",
+      entity: "SUPPLIER",
+      entityId: supplier.id,
+      summary: `"${supplier.firmaAdi}" tedarikçisi eklendi`,
     });
 
     return NextResponse.json(supplier, { status: 201 });

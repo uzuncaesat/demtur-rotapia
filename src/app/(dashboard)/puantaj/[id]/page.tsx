@@ -32,7 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FileSpreadsheet, Layers, Lock, Save, Unlock, Trash2 } from "lucide-react";
+import { FileSpreadsheet, History, Layers, Lock, Save, Trash2, Unlock } from "lucide-react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { BackButton } from "@/components/layout/back-button";
@@ -396,6 +396,14 @@ export default function TimesheetDetailPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {isAdmin ? (
+            <Button variant="outline" asChild>
+              <Link href={`/islem-gecmisi?entity=TIMESHEET&entityId=${timesheet.id}`}>
+                <History className="w-4 h-4 mr-2" />
+                Geçmiş
+              </Link>
+            </Button>
+          ) : null}
           <Button variant="outline" asChild>
             <a
               href={`/api/timesheets/${timesheet.id}/export`}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, getOrgId, handleOrgError } from "@/lib/api-auth";
 import { findOrgTimesheet } from "@/lib/org-access";
+import { logAudit, summarizeTripChanges } from "@/lib/audit";
 import { encryptTimesheetSnapshots } from "@/lib/price-repository";
 import { mapTimesheetEntriesForClient, mapTimesheetEntryForClient } from "@/lib/price-sanitize";
 
@@ -89,6 +90,8 @@ export async function POST(
 
     const tarihDate = new Date(tarih);
     const snapshots = encryptTimesheetSnapshots(route);
+    const tripSelect = { routeId: true, tarih: true, seferSayisi: true } as const;
+    const beforeTrips = await prisma.timesheetEntry.findMany({ where: { timesheetId: params.id }, select: tripSelect });
 
     const entry = await prisma.timesheetEntry.upsert({
       where: {
@@ -112,6 +115,18 @@ export async function POST(
         route: true,
       },
     });
+
+    const afterTrips = await prisma.timesheetEntry.findMany({ where: { timesheetId: params.id }, select: tripSelect });
+    const tripChange = summarizeTripChanges(beforeTrips, afterTrips, new Map([[route.id, route.ad]]));
+    if (tripChange) {
+      await logAudit(session, {
+        action: "UPDATE",
+        entity: "TIMESHEET",
+        entityId: timesheet.id,
+        summary: `${timesheet.project.ad} / ${timesheet.vehicle.plaka} ${timesheet.ay}.${timesheet.yil} — ${tripChange.summary}`,
+        changes: tripChange.changes,
+      });
+    }
 
     return NextResponse.json(mapTimesheetEntryForClient(entry, session));
   } catch (error) {
@@ -164,6 +179,10 @@ export async function PUT(
       where: { id: { in: routeIds as string[] }, projectId: timesheet.projectId },
     });
     const routeMap = new Map(routes.map((r) => [r.id, r]));
+    const beforeTrips = await prisma.timesheetEntry.findMany({
+      where: { timesheetId: params.id },
+      select: { routeId: true, tarih: true, seferSayisi: true, route: { select: { ad: true } } },
+    });
 
     for (const entry of entries) {
       const { tarih, routeId, seferSayisi } = entry;
@@ -210,6 +229,20 @@ export async function PUT(
       include: { route: true },
       orderBy: [{ tarih: "asc" }, { routeId: "asc" }],
     });
+
+    const routeNames = new Map<string, string>();
+    for (const e of beforeTrips) routeNames.set(e.routeId, e.route.ad);
+    for (const e of updatedEntries) routeNames.set(e.routeId, e.route.ad);
+    const tripChange = summarizeTripChanges(beforeTrips, updatedEntries, routeNames);
+    if (tripChange) {
+      await logAudit(session, {
+        action: "UPDATE",
+        entity: "TIMESHEET",
+        entityId: timesheet.id,
+        summary: `${timesheet.project.ad} / ${timesheet.vehicle.plaka} ${timesheet.ay}.${timesheet.yil} — ${tripChange.summary}`,
+        changes: tripChange.changes,
+      });
+    }
 
     return NextResponse.json(mapTimesheetEntriesForClient(updatedEntries, session));
   } catch (error) {

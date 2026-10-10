@@ -29,6 +29,7 @@ model Organization {
   expenses     VehicleExpense[]
   fuelEntries  FuelEntry[]
   smsLogs      SmsLog[]
+  auditLogs    AuditLog[]
 }
 
 // Sistem ayarları (organizasyon bazlı)
@@ -67,6 +68,7 @@ model User {
 
   approvedExtraWorks ExtraWork[]
   lockedTimesheets   Timesheet[]
+  auditLogs          AuditLog[]
   
   notifications Notification[]
 }
@@ -379,4 +381,25 @@ model ExtraWork {
   
   projectId     String
   project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+// İşlem geçmişi (audit log) — kim, ne zaman, neyi değiştirdi
+model AuditLog {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  action    String   // CREATE, UPDATE, DELETE, LOCK, UNLOCK, APPROVE
+  entity    String   // ROUTE, TIMESHEET, EXTRA_WORK, USER, PROJECT, VEHICLE, SUPPLIER, DRIVER
+  entityId  String
+  summary   String   // İnsan okunur Türkçe özet
+  changes   Json?    // { alan: { from, to } } — fiyat alanları şifreli saklanır
+  userName  String   // Kullanıcı silinse de kimin yaptığı görünsün
+
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([entity, entityId])
 }
