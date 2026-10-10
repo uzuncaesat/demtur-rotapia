@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { fuelSchema } from "@/lib/validations";
 import { requireAuth } from "@/lib/api-auth";
+import { encryptFuelPrice } from "@/lib/price-repository";
+import { mapFuelEntryForClient } from "@/lib/price-sanitize";
 
 export const runtime = "nodejs";
 
@@ -20,7 +22,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
     if (error) return error;
     const { entry, response } = await checkAccess(params.id, session!.user.organizationId);
     if (response) return response;
-    return NextResponse.json(entry);
+    return NextResponse.json(mapFuelEntryForClient(entry!));
   } catch (error) {
     console.error("[FuelEntry GET id] error:", error);
     return NextResponse.json({ error: "Kayıt alınamadı" }, { status: 500 });
@@ -44,7 +46,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         tarih: new Date(data.tarih),
         yakitTipi: data.yakitTipi,
         litre: data.litre,
-        birimFiyat: data.birimFiyat,
+        birimFiyat: encryptFuelPrice(data.birimFiyat),
         toplamTutar: data.toplamTutar,
         km: data.km,
         istasyon: data.istasyon ?? null,
@@ -54,7 +56,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       },
     });
 
-    return NextResponse.json(entry);
+    return NextResponse.json(mapFuelEntryForClient(entry));
   } catch (error: unknown) {
     console.error("[FuelEntry PUT] error:", error);
     if (error && typeof error === "object" && "errors" in error) {

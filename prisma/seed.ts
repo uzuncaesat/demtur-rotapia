@@ -1,7 +1,12 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { encryptPrice } from "../src/lib/price-crypto";
 
 const prisma = new PrismaClient();
+
+function price(value: number) {
+  return encryptPrice(value);
+}
 
 async function main() {
   console.log("Seeding database...");
@@ -155,8 +160,8 @@ async function main() {
       baslangicNoktasi: "Tuzla OSB",
       bitisNoktasi: "Kadıköy",
       km: 35,
-      birimFiyat: 150,      // Tedarikçi fiyatı
-      fabrikaFiyati: 200,   // Fabrika fiyatı
+      birimFiyat: price(150),      // Tedarikçi fiyatı
+      fabrikaFiyati: price(200),   // Fabrika fiyatı
       kdvOrani: 20,
     },
   });
@@ -168,8 +173,8 @@ async function main() {
       baslangicNoktasi: "Tuzla OSB",
       bitisNoktasi: "Kartal",
       km: 20,
-      birimFiyat: 100,      // Tedarikçi fiyatı
-      fabrikaFiyati: 130,   // Fabrika fiyatı
+      birimFiyat: price(100),      // Tedarikçi fiyatı
+      fabrikaFiyati: price(130),   // Fabrika fiyatı
       kdvOrani: 20,
     },
   });
@@ -182,8 +187,8 @@ async function main() {
       baslangicNoktasi: "Levent Plaza",
       bitisNoktasi: "Beşiktaş",
       km: 8,
-      birimFiyat: 80,       // Tedarikçi fiyatı
-      fabrikaFiyati: 110,   // Fabrika fiyatı
+      birimFiyat: price(80),       // Tedarikçi fiyatı
+      fabrikaFiyati: price(110),   // Fabrika fiyatı
       kdvOrani: 20,
     },
   });
@@ -195,8 +200,8 @@ async function main() {
       baslangicNoktasi: "Levent Plaza",
       bitisNoktasi: "Şişli",
       km: 5,
-      birimFiyat: 60,       // Tedarikçi fiyatı
-      fabrikaFiyati: 85,    // Fabrika fiyatı
+      birimFiyat: price(60),       // Tedarikçi fiyatı
+      fabrikaFiyati: price(85),    // Fabrika fiyatı
       kdvOrani: 20,
     },
   });

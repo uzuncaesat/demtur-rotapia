@@ -187,7 +187,7 @@ model FuelEntry {
   tarih       DateTime
   yakitTipi   String   // BENZIN, MOTORIN, LPG, ELEKTRIK
   litre       Float
-  birimFiyat  Float    // TL/litre veya TL/kWh
+  birimFiyat  String    // Şifreli TL/litre veya TL/kWh
   toplamTutar Float
   km          Int      // Doluş anındaki km
   istasyon    String?  // OPET, Shell, BP vb.
@@ -264,8 +264,8 @@ model Route {
   baslangicNoktasi String?
   bitisNoktasi    String?
   km              Float?
-  birimFiyat      Float     // Tedarikçiye ödenen fiyat
-  fabrikaFiyati   Float?    // Fabrikadan alınan fiyat (null ise birimFiyat kullanılır)
+  birimFiyat      String    // Şifreli — tedarikçiye ödenen fiyat
+  fabrikaFiyati   String?   // Şifreli — fabrikadan alınan fiyat
   kdvOrani        Float     @default(20)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -337,8 +337,8 @@ model TimesheetEntry {
   id                    String    @id @default(cuid())
   tarih                 DateTime
   seferSayisi           Int       @default(0)
-  birimFiyatSnapshot    Float     // Tedarikçi fiyatı snapshot
-  fabrikaFiyatSnapshot  Float?    // Fabrika fiyatı snapshot
+  birimFiyatSnapshot    String    // Şifreli tedarikçi fiyatı snapshot
+  fabrikaFiyatSnapshot  String?   // Şifreli fabrika fiyatı snapshot
   kdvOraniSnapshot      Float
   createdAt             DateTime  @default(now())
   
@@ -356,8 +356,8 @@ model ExtraWork {
   id            String   @id @default(cuid())
   tarih         DateTime
   aciklama      String   // Güzergah/iş açıklaması (elle girilecek)
-  fiyat         Float    // Tedarikçiye ödenen fiyat
-  fabrikaFiyati Float?   // Fabrikadan alınan fiyat (null ise fiyat kullanılır)
+  fiyat         String    // Şifreli — tedarikçiye ödenen fiyat
+  fabrikaFiyati String?   // Şifreli — fabrikadan alınan fiyat
   status        String   @default("PENDING_APPROVAL") // PENDING_APPROVAL, APPROVED
   approvedById  String?
   approvedBy    User?    @relation(fields: [approvedById], references: [id])

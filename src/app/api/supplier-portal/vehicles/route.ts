@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { decryptPrice } from "@/lib/price-crypto";
 
 export async function GET() {
   try {
@@ -38,7 +39,21 @@ export async function GET() {
       orderBy: { plaka: "asc" },
     });
 
-    return NextResponse.json(vehicles);
+    const decrypted = vehicles.map((v) => ({
+      ...v,
+      projects: v.projects.map((pv) => ({
+        ...pv,
+        vehicleRoutes: pv.vehicleRoutes.map((vr) => ({
+          ...vr,
+          route: {
+            ...vr.route,
+            birimFiyat: decryptPrice(vr.route.birimFiyat) ?? 0,
+          },
+        })),
+      })),
+    }));
+
+    return NextResponse.json(decrypted);
   } catch (error) {
     console.error("Supplier vehicles error:", error);
     return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });

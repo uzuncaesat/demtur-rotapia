@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAuth } from "@/lib/api-auth";
+import { mapRouteForClient } from "@/lib/price-sanitize";
 
 // GET - Projedeki araçları listele
 export async function GET(
@@ -7,6 +9,9 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
+    const { session, error } = await requireAuth();
+    if (error) return error;
+
     const projectVehicles = await prisma.projectVehicle.findMany({
       where: { projectId: params.id },
       include: {
@@ -24,7 +29,15 @@ export async function GET(
       },
     });
 
-    return NextResponse.json(projectVehicles);
+    return NextResponse.json(
+      projectVehicles.map((pv) => ({
+        ...pv,
+        vehicleRoutes: pv.vehicleRoutes.map((vr) => ({
+          ...vr,
+          route: mapRouteForClient(vr.route, session),
+        })),
+      }))
+    );
   } catch (error) {
     console.error("Project vehicles GET error:", error);
     return NextResponse.json(

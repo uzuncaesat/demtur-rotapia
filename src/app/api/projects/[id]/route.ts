@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { projectSchema } from "@/lib/validations";
 import { requireAuth, getOrgFilter } from "@/lib/api-auth";
+import { mapRouteForClient, mapRoutesForClient } from "@/lib/price-sanitize";
 
 // GET - Tek proje detayı
 export async function GET(
@@ -47,7 +48,17 @@ export async function GET(
       return NextResponse.json({ error: "Erişim reddedildi" }, { status: 403 });
     }
 
-    return NextResponse.json(project);
+    return NextResponse.json({
+      ...project,
+      vehicles: project.vehicles.map((pv) => ({
+        ...pv,
+        vehicleRoutes: pv.vehicleRoutes.map((vr) => ({
+          ...vr,
+          route: mapRouteForClient(vr.route, session),
+        })),
+      })),
+      routes: mapRoutesForClient(project.routes, session),
+    });
   } catch (error) {
     console.error("Project GET error:", error);
     return NextResponse.json(

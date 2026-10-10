@@ -15,20 +15,45 @@ export async function requireAuth() {
 }
 
 /**
- * Get the organizationId from the session for multi-tenant queries.
- * Returns undefined if no org (backwards compatible with existing data).
+ * Get the organizationId filter for multi-tenant Prisma queries.
+ * Fail-closed: organizationId yoksa hata fırlatır. Bir user'ın organizationId'si
+ * null ise sistem her query'de hata vermeli, yoksa cross-tenant veri sızar.
  */
 export function getOrgFilter(session: { user: { organizationId?: string | null } }) {
-  return session.user.organizationId
-    ? { organizationId: session.user.organizationId }
-    : {};
+  if (!session.user.organizationId) {
+    throw new OrgRequiredError();
+  }
+  return { organizationId: session.user.organizationId };
 }
 
 /**
- * Get organizationId value (for create operations)
+ * Get organizationId value (for create operations). Fail-closed.
  */
-export function getOrgId(session: { user: { organizationId?: string | null } }): string | undefined {
-  return session.user.organizationId || undefined;
+export function getOrgId(session: { user: { organizationId?: string | null } }): string {
+  if (!session.user.organizationId) {
+    throw new OrgRequiredError();
+  }
+  return session.user.organizationId;
+}
+
+/**
+ * Org filter'a fail-closed davranan sentinel. Endpoint'lerde 403 yanıtına çevirilir.
+ */
+export class OrgRequiredError extends Error {
+  constructor() {
+    super("Bu kullanıcının organizasyon kaydı yok. Lütfen sistem yöneticisi ile iletişime geçin.");
+    this.name = "OrgRequiredError";
+  }
+}
+
+/**
+ * Auth gerektiren endpoint'lerde org filter hatasını 403'e çevir.
+ */
+export function handleOrgError(error: unknown): NextResponse | null {
+  if (error instanceof OrgRequiredError) {
+    return NextResponse.json({ error: error.message }, { status: 403 });
+  }
+  return null;
 }
 
 /**

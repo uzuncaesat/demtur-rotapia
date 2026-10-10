@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { fuelSchema } from "@/lib/validations";
 import { requireAuth, getOrgFilter, getOrgId } from "@/lib/api-auth";
+import { encryptFuelPrice } from "@/lib/price-repository";
+import { mapFuelEntriesForClient, mapFuelEntryForClient } from "@/lib/price-sanitize";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,7 +37,9 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    const totals = entries.reduce(
+    const decryptedEntries = mapFuelEntriesForClient(entries);
+
+    const totals = decryptedEntries.reduce(
       (acc, e) => {
         acc.toplamTutar += e.toplamTutar;
         acc.toplamLitre += e.litre;
@@ -44,7 +48,7 @@ export async function GET(req: NextRequest) {
       { toplamTutar: 0, toplamLitre: 0 }
     );
 
-    return NextResponse.json({ entries, totals });
+    return NextResponse.json({ entries: decryptedEntries, totals });
   } catch (error) {
     console.error("[FuelEntry GET] error:", error);
     return NextResponse.json({ error: "Yakıt kayıtları alınamadı" }, { status: 500 });
@@ -80,7 +84,7 @@ export async function POST(req: NextRequest) {
         tarih: new Date(data.tarih),
         yakitTipi: data.yakitTipi,
         litre: data.litre,
-        birimFiyat: data.birimFiyat,
+        birimFiyat: encryptFuelPrice(data.birimFiyat),
         toplamTutar: data.toplamTutar,
         km: data.km,
         istasyon: data.istasyon ?? null,
@@ -91,7 +95,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    return NextResponse.json(entry, { status: 201 });
+    return NextResponse.json(mapFuelEntryForClient(entry), { status: 201 });
   } catch (error: unknown) {
     console.error("[FuelEntry POST] error:", error);
     if (error && typeof error === "object" && "errors" in error) {

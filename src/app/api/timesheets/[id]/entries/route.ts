@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAuth } from "@/lib/api-auth";
+import { encryptTimesheetSnapshots } from "@/lib/price-repository";
+import { mapTimesheetEntriesForClient, mapTimesheetEntryForClient } from "@/lib/price-sanitize";
 
 // GET - Puantaj girişlerini getir
 export async function GET(
@@ -7,6 +10,9 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
+    const { session, error } = await requireAuth();
+    if (error) return error;
+
     const entries = await prisma.timesheetEntry.findMany({
       where: { timesheetId: params.id },
       include: {
@@ -15,7 +21,7 @@ export async function GET(
       orderBy: [{ tarih: "asc" }, { routeId: "asc" }],
     });
 
-    return NextResponse.json(entries);
+    return NextResponse.json(mapTimesheetEntriesForClient(entries, session));
   } catch (error) {
     console.error("Timesheet entries GET error:", error);
     return NextResponse.json(
@@ -31,6 +37,9 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
+    const { session, error: authError } = await requireAuth();
+    if (authError) return authError;
+
     const body = await req.json();
     const { tarih, routeId, seferSayisi } = body;
 
@@ -41,7 +50,6 @@ export async function POST(
       );
     }
 
-    // Get route for snapshot
     const route = await prisma.route.findUnique({
       where: { id: routeId },
     });
@@ -53,10 +61,9 @@ export async function POST(
       );
     }
 
-    // Parse tarih to ensure it's a valid Date
     const tarihDate = new Date(tarih);
+    const snapshots = encryptTimesheetSnapshots(route);
 
-    // Upsert entry
     const entry = await prisma.timesheetEntry.upsert({
       where: {
         timesheetId_tarih_routeId: {
@@ -73,16 +80,14 @@ export async function POST(
         tarih: tarihDate,
         routeId,
         seferSayisi: parseInt(seferSayisi),
-        birimFiyatSnapshot: route.birimFiyat,
-        fabrikaFiyatSnapshot: route.fabrikaFiyati,
-        kdvOraniSnapshot: route.kdvOrani,
+        ...snapshots,
       },
       include: {
         route: true,
       },
     });
 
-    return NextResponse.json(entry);
+    return NextResponse.json(mapTimesheetEntryForClient(entry, session));
   } catch (error) {
     console.error("Timesheet entry POST error:", error);
     return NextResponse.json(
@@ -98,6 +103,9 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
+    const { session, error: authError } = await requireAuth();
+    if (authError) return authError;
+
     const body = await req.json();
     const { entries } = body;
 
@@ -108,15 +116,12 @@ export async function PUT(
       );
     }
 
-    // Get all routes for snapshots
     const routeIds = Array.from(new Set(entries.map((e: { routeId: string }) => e.routeId)));
     const routes = await prisma.route.findMany({
       where: { id: { in: routeIds as string[] } },
     });
     const routeMap = new Map(routes.map((r) => [r.id, r]));
 
-    // Process entries
-    const results = [];
     for (const entry of entries) {
       const { tarih, routeId, seferSayisi } = entry;
       const route = routeMap.get(routeId);
@@ -124,9 +129,9 @@ export async function PUT(
       if (!route) continue;
 
       const tarihDate = new Date(tarih);
+      const snapshots = encryptTimesheetSnapshots(route);
 
       if (seferSayisi === 0) {
-        // Delete entry if sefer is 0
         await prisma.timesheetEntry.deleteMany({
           where: {
             timesheetId: params.id,
@@ -135,8 +140,7 @@ export async function PUT(
           },
         });
       } else {
-        // Upsert entry
-        const result = await prisma.timesheetEntry.upsert({
+        await prisma.timesheetEntry.upsert({
           where: {
             timesheetId_tarih_routeId: {
               timesheetId: params.id,
@@ -152,23 +156,19 @@ export async function PUT(
             tarih: tarihDate,
             routeId,
             seferSayisi: parseInt(seferSayisi),
-            birimFiyatSnapshot: route.birimFiyat,
-            fabrikaFiyatSnapshot: route.fabrikaFiyati,
-            kdvOraniSnapshot: route.kdvOrani,
+            ...snapshots,
           },
         });
-        results.push(result);
       }
     }
 
-    // Return updated entries
     const updatedEntries = await prisma.timesheetEntry.findMany({
       where: { timesheetId: params.id },
       include: { route: true },
       orderBy: [{ tarih: "asc" }, { routeId: "asc" }],
     });
 
-    return NextResponse.json(updatedEntries);
+    return NextResponse.json(mapTimesheetEntriesForClient(updatedEntries, session));
   } catch (error) {
     console.error("Timesheet entries PUT error:", error);
     return NextResponse.json(

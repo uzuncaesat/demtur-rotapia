@@ -3,6 +3,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { routeSchema } from "@/lib/validations";
 import { requireAuth, requireFactoryPriceEditAuth, getOrgFilter } from "@/lib/api-auth";
+import { encryptRoutePrices } from "@/lib/price-repository";
+import { mapRouteForClient, mapRoutesForClient } from "@/lib/price-sanitize";
 
 // GET - Tüm güzergahları listele (vehicleId verilirse sadece o araca atanmış güzergahlar)
 export async function GET(req: NextRequest) {
@@ -50,7 +52,7 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    return NextResponse.json(routes);
+    return NextResponse.json(mapRoutesForClient(routes, session!));
   } catch (error) {
     console.error("Routes GET error:", error);
     return NextResponse.json(
@@ -63,6 +65,9 @@ export async function GET(req: NextRequest) {
 // POST - Yeni güzergah ekle
 export async function POST(req: NextRequest) {
   try {
+    const { session, error: authError } = await requireAuth();
+    if (authError) return authError;
+
     const body = await req.json();
     const validatedData = routeSchema.parse(body);
 
@@ -72,14 +77,19 @@ export async function POST(req: NextRequest) {
       if (auth.error) return auth.error;
     }
 
+    const prices = encryptRoutePrices({
+      birimFiyat: validatedData.birimFiyat,
+      fabrikaFiyati: validatedData.fabrikaFiyati,
+    });
+
     const route = await prisma.route.create({
       data: {
         ad: validatedData.ad,
         baslangicNoktasi: validatedData.baslangicNoktasi,
         bitisNoktasi: validatedData.bitisNoktasi,
         km: validatedData.km,
-        birimFiyat: validatedData.birimFiyat,
-        fabrikaFiyati: validatedData.fabrikaFiyati || null,
+        birimFiyat: prices.birimFiyat,
+        fabrikaFiyati: prices.fabrikaFiyati,
         kdvOrani: validatedData.kdvOrani,
         projectId: validatedData.projectId,
       },
@@ -88,7 +98,10 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    return NextResponse.json(route, { status: 201 });
+    return NextResponse.json(
+      mapRouteForClient(route, session),
+      { status: 201 }
+    );
   } catch (error: unknown) {
     console.error("Routes POST error:", error);
     if (error && typeof error === "object" && "errors" in error) {

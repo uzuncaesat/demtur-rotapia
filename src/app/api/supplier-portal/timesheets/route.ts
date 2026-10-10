@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { decryptPrice } from "@/lib/price-crypto";
 
 export async function GET(req: NextRequest) {
   try {
@@ -19,14 +20,12 @@ export async function GET(req: NextRequest) {
     const yil = parseInt(searchParams.get("yil") || String(new Date().getFullYear()));
     const ay = parseInt(searchParams.get("ay") || String(new Date().getMonth() + 1));
 
-    // Tedarikçiye ait araç ID'leri
     const vehicles = await prisma.vehicle.findMany({
       where: { supplierId: session.user.supplierId },
       select: { id: true },
     });
     const vehicleIds = vehicles.map((v) => v.id);
 
-    // Puantajlar
     const timesheets = await prisma.timesheet.findMany({
       where: {
         vehicleId: { in: vehicleIds },
@@ -52,16 +51,20 @@ export async function GET(req: NextRequest) {
       orderBy: [{ project: { ad: "asc" } }, { vehicle: { plaka: "asc" } }],
     });
 
-    // Toplam hesapla
     const summary = timesheets.map((ts) => {
       let toplamSefer = 0;
       let toplamTutar = 0;
       ts.entries.forEach((e) => {
+        const birimFiyat = decryptPrice(e.birimFiyatSnapshot) ?? 0;
         toplamSefer += e.seferSayisi;
-        toplamTutar += e.seferSayisi * e.birimFiyatSnapshot;
+        toplamTutar += e.seferSayisi * birimFiyat;
       });
       return {
         ...ts,
+        entries: ts.entries.map((e) => ({
+          ...e,
+          birimFiyatSnapshot: decryptPrice(e.birimFiyatSnapshot) ?? 0,
+        })),
         toplamSefer,
         toplamTutar,
       };

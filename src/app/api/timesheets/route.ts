@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { timesheetSchema } from "@/lib/validations";
 import { requireAuth, getOrgFilter } from "@/lib/api-auth";
+import {
+  decryptTimesheetEntryPrices,
+  mapTimesheetEntriesForClient,
+  sanitizeTimesheetEntryForClient,
+} from "@/lib/price-sanitize";
 
 // GET - Tüm puantajları listele
 export async function GET(req: NextRequest) {
@@ -46,7 +51,14 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    return NextResponse.json(timesheets);
+    return NextResponse.json(
+      timesheets.map((ts) => ({
+        ...ts,
+        entries: ts.entries.map((e) =>
+          sanitizeTimesheetEntryForClient(decryptTimesheetEntryPrices(e), session)
+        ),
+      }))
+    );
   } catch (error) {
     console.error("Timesheets GET error:", error);
     return NextResponse.json(
@@ -107,7 +119,10 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    return NextResponse.json(timesheet, { status: 201 });
+    return NextResponse.json(
+      { ...timesheet, entries: mapTimesheetEntriesForClient(timesheet.entries, session) },
+      { status: 201 }
+    );
   } catch (error: unknown) {
     console.error("Timesheets POST error:", error);
     if (error && typeof error === "object" && "errors" in error) {

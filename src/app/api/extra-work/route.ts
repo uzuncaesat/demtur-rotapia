@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { extraWorkSchema } from "@/lib/validations/extra-work";
 import { requireAuth, requireFactoryPriceEditAuth, getOrgFilter } from "@/lib/api-auth";
+import { encryptExtraWorkPrices } from "@/lib/price-repository";
+import { mapExtraWorkForClient, mapExtraWorksForClient } from "@/lib/price-sanitize";
 
 // GET - List all extra work entries (with filters)
 export async function GET(req: NextRequest) {
@@ -55,7 +57,7 @@ export async function GET(req: NextRequest) {
       orderBy: { tarih: "desc" },
     });
 
-    return NextResponse.json(extraWorks);
+    return NextResponse.json(mapExtraWorksForClient(extraWorks, session!));
   } catch (error) {
     console.error("Extra work list error:", error);
     return NextResponse.json(
@@ -79,13 +81,18 @@ export async function POST(req: NextRequest) {
       if (auth.error) return auth.error;
     }
 
+    const prices = encryptExtraWorkPrices({
+      fiyat: validated.fiyat,
+      fabrikaFiyati: validated.fabrikaFiyati,
+    });
+
     const isAdmin = session!.user.role === "ADMIN";
     const extraWork = await prisma.extraWork.create({
       data: {
         tarih: new Date(validated.tarih),
         aciklama: validated.aciklama,
-        fiyat: validated.fiyat,
-        fabrikaFiyati: validated.fabrikaFiyati || null,
+        fiyat: prices.fiyat,
+        fabrikaFiyati: prices.fabrikaFiyati,
         supplierId: validated.supplierId,
         vehicleId: validated.vehicleId,
         projectId: validated.projectId,
@@ -109,7 +116,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    return NextResponse.json(extraWork, { status: 201 });
+    return NextResponse.json(mapExtraWorkForClient(extraWork, session!), { status: 201 });
   } catch (error) {
     console.error("Extra work create error:", error);
     if (error instanceof Error && error.name === "ZodError") {

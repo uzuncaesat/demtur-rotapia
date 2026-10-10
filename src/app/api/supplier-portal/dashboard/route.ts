@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { decryptPrice } from "@/lib/price-crypto";
 
 export async function GET() {
   try {
@@ -81,8 +82,9 @@ export async function GET() {
     let totalRevenue = 0;
     timesheets.forEach((ts) => {
       ts.entries.forEach((entry) => {
+        const birimFiyat = decryptPrice(entry.birimFiyatSnapshot) ?? 0;
         totalTrips += entry.seferSayisi;
-        totalRevenue += entry.seferSayisi * entry.birimFiyatSnapshot;
+        totalRevenue += entry.seferSayisi * birimFiyat;
       });
     });
 
@@ -94,8 +96,9 @@ export async function GET() {
     let currentMonthRevenue = 0;
     currentMonthTimesheets.forEach((ts) => {
       ts.entries.forEach((entry) => {
+        const birimFiyat = decryptPrice(entry.birimFiyatSnapshot) ?? 0;
         currentMonthTrips += entry.seferSayisi;
-        currentMonthRevenue += entry.seferSayisi * entry.birimFiyatSnapshot;
+        currentMonthRevenue += entry.seferSayisi * birimFiyat;
       });
     });
 

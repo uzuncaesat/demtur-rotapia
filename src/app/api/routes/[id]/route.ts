@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { routeSchema } from "@/lib/validations";
-import { requireFactoryPriceEditAuth } from "@/lib/api-auth";
+import { requireAuth, requireFactoryPriceEditAuth } from "@/lib/api-auth";
+import { encryptRoutePrices } from "@/lib/price-repository";
+import { mapRouteForClient } from "@/lib/price-sanitize";
 
 // GET - Tek güzergah detayı
 export async function GET(
@@ -9,6 +11,9 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
+    const { session, error } = await requireAuth();
+    if (error) return error;
+
     const route = await prisma.route.findUnique({
       where: { id: params.id },
       include: {
@@ -37,7 +42,7 @@ export async function GET(
       );
     }
 
-    return NextResponse.json(route);
+    return NextResponse.json(mapRouteForClient(route, session));
   } catch (error) {
     console.error("Route GET error:", error);
     return NextResponse.json(
@@ -53,14 +58,21 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
+    const { session, error: authError } = await requireAuth();
+    if (authError) return authError;
+
     const body = await req.json();
     const validatedData = routeSchema.parse(body);
 
-    // Fabrika fiyatı sadece ADMIN tarafından set edilebilir
     if (validatedData.fabrikaFiyati != null) {
       const auth = await requireFactoryPriceEditAuth();
       if (auth.error) return auth.error;
     }
+
+    const prices = encryptRoutePrices({
+      birimFiyat: validatedData.birimFiyat,
+      fabrikaFiyati: validatedData.fabrikaFiyati,
+    });
 
     const route = await prisma.route.update({
       where: { id: params.id },
@@ -69,13 +81,13 @@ export async function PUT(
         baslangicNoktasi: validatedData.baslangicNoktasi,
         bitisNoktasi: validatedData.bitisNoktasi,
         km: validatedData.km,
-        birimFiyat: validatedData.birimFiyat,
-        fabrikaFiyati: validatedData.fabrikaFiyati || null,
+        birimFiyat: prices.birimFiyat,
+        fabrikaFiyati: prices.fabrikaFiyati,
         kdvOrani: validatedData.kdvOrani,
       },
     });
 
-    return NextResponse.json(route);
+    return NextResponse.json(mapRouteForClient(route, session));
   } catch (error: unknown) {
     console.error("Route PUT error:", error);
     if (error && typeof error === "object" && "code" in error && (error as { code: string }).code === "P2025") {

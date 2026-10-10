@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { extraWorkSchema } from "@/lib/validations/extra-work";
 import { requireAuth, requireFactoryPriceEditAuth, getOrgFilter } from "@/lib/api-auth";
+import { encryptExtraWorkPrices } from "@/lib/price-repository";
+import { mapExtraWorkForClient } from "@/lib/price-sanitize";
 
 // GET - Get single extra work entry
 export async function GET(
@@ -29,7 +31,7 @@ export async function GET(
       );
     }
 
-    return NextResponse.json(extraWork);
+    return NextResponse.json(mapExtraWorkForClient(extraWork, session!));
   } catch (error) {
     console.error("Extra work get error:", error);
     return NextResponse.json(
@@ -88,7 +90,7 @@ export async function PATCH(
       },
     });
 
-    return NextResponse.json(extraWork);
+    return NextResponse.json(mapExtraWorkForClient(extraWork, session!));
   } catch (error) {
     console.error("Extra work approve error:", error);
     return NextResponse.json(
@@ -134,13 +136,18 @@ export async function PUT(
       if (auth.error) return auth.error;
     }
 
+    const prices = encryptExtraWorkPrices({
+      fiyat: validated.fiyat,
+      fabrikaFiyati: validated.fabrikaFiyati,
+    });
+
     const extraWork = await prisma.extraWork.update({
       where: { id: params.id },
       data: {
         tarih: new Date(validated.tarih),
         aciklama: validated.aciklama,
-        fiyat: validated.fiyat,
-        fabrikaFiyati: validated.fabrikaFiyati || null,
+        fiyat: prices.fiyat,
+        fabrikaFiyati: prices.fabrikaFiyati,
         supplierId: validated.supplierId,
         vehicleId: validated.vehicleId,
         projectId: validated.projectId,
@@ -161,7 +168,7 @@ export async function PUT(
       },
     });
 
-    return NextResponse.json(extraWork);
+    return NextResponse.json(mapExtraWorkForClient(extraWork, session!));
   } catch (error) {
     console.error("Extra work update error:", error);
     if (error instanceof Error && error.name === "ZodError") {

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAuth } from "@/lib/api-auth";
+import { mapRouteForClient } from "@/lib/price-sanitize";
 
 // POST - Güzergaha araç ata
 export async function POST(
@@ -7,6 +9,9 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
+    const { session, error: authError } = await requireAuth();
+    if (authError) return authError;
+
     const body = await req.json();
     const { projectVehicleId } = body;
 
@@ -49,7 +54,10 @@ export async function POST(
       },
     });
 
-    return NextResponse.json(vehicleRoute, { status: 201 });
+    return NextResponse.json(
+      { ...vehicleRoute, route: mapRouteForClient(vehicleRoute.route, session) },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Vehicle route POST error:", error);
     return NextResponse.json(

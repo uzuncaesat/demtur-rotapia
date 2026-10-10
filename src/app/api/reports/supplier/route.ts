@@ -3,6 +3,11 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import PdfPrinter from "pdfmake";
 import { requireAuth, requireFactoryReportAuth, getOrgFilter } from "@/lib/api-auth";
+import {
+  resolveExtraWorkPrice,
+  resolveRouteDisplayPrice,
+  resolveTimesheetEntryPrice,
+} from "@/lib/price-sanitize";
 
 export const dynamic = "force-dynamic";
 import { TDocumentDefinitions, Content, TableCell } from "pdfmake/interfaces";
@@ -330,10 +335,7 @@ export async function GET(req: NextRequest) {
       ts.entries.forEach((entry) => {
         const existing = routeTotals.get(entry.routeId) || { sefer: 0, tutar: 0, kdv: 0, birimFiyat: 0 };
         
-        // Use factory price if factory report and available, otherwise use supplier price
-        const priceToUse = useFactoryPricing
-          ? (entry.fabrikaFiyatSnapshot ?? entry.route.fabrikaFiyati ?? entry.birimFiyatSnapshot)
-          : entry.birimFiyatSnapshot;
+        const priceToUse = resolveTimesheetEntryPrice(entry, useFactoryPricing);
         
         const lineTotal = entry.seferSayisi * priceToUse;
         const lineKdv = lineTotal * (entry.kdvOraniSnapshot / 100);
@@ -351,9 +353,7 @@ export async function GET(req: NextRequest) {
         const route = ts.entries.find((e) => e.routeId === routeId)?.route;
         if (!route) return;
 
-        const displayPrice = useFactoryPricing
-          ? (route.fabrikaFiyati ?? route.birimFiyat)
-          : route.birimFiyat;
+        const displayPrice = resolveRouteDisplayPrice(route, useFactoryPricing);
 
         summaryRows.push([
           ts.vehicle.plaka,
@@ -411,10 +411,7 @@ export async function GET(req: NextRequest) {
     // Calculate extra work totals (no KDV for extra work by default)
     let extraWorkTotal = 0;
     const extraWorkRows: TableCell[][] = extraWorks.map((ew) => {
-      // Use factory price if factory report and available
-      const priceToUse = useFactoryPricing
-        ? (ew.fabrikaFiyati ?? ew.fiyat)
-        : ew.fiyat;
+      const priceToUse = resolveExtraWorkPrice(ew, useFactoryPricing);
       
       extraWorkTotal += priceToUse;
       return [

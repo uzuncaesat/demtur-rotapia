@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAuth } from "@/lib/api-auth";
+import { mapTimesheetEntriesForClient } from "@/lib/price-sanitize";
 
 // GET - Tek puantaj detayı
 export async function GET(
@@ -7,6 +9,9 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
+    const { session, error } = await requireAuth();
+    if (error) return error;
+
     const timesheet = await prisma.timesheet.findUnique({
       where: { id: params.id },
       include: {
@@ -33,7 +38,10 @@ export async function GET(
       );
     }
 
-    return NextResponse.json(timesheet);
+    return NextResponse.json({
+      ...timesheet,
+      entries: mapTimesheetEntriesForClient(timesheet.entries, session),
+    });
   } catch (error) {
     console.error("Timesheet GET error:", error);
     return NextResponse.json(

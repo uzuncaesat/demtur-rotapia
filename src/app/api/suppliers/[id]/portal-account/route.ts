@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminAuth } from "@/lib/api-auth";
+import { requireAdminAuth, getOrgId, handleOrgError } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 
@@ -30,7 +30,7 @@ export async function POST(
       where: { id: supplierId },
     });
 
-    if (!supplier) {
+    if (!supplier || supplier.organizationId !== getOrgId(session!)) {
       return NextResponse.json(
         { error: "Tedarikçi bulunamadı" },
         { status: 404 }
@@ -71,6 +71,7 @@ export async function POST(
         name: name || supplier.firmaAdi,
         role: "SUPPLIER",
         supplierId,
+        organizationId: supplier.organizationId,
       },
       select: {
         id: true,
@@ -82,6 +83,8 @@ export async function POST(
 
     return NextResponse.json(user, { status: 201 });
   } catch (error) {
+    const orgError = handleOrgError(error);
+    if (orgError) return orgError;
     console.error("Portal account creation error:", error);
     return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
   }
