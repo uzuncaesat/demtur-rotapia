@@ -26,7 +26,7 @@ export function findOrgRoute(id: string, organizationId: string) {
 export function findOrgTimesheet(id: string, organizationId: string) {
   return prisma.timesheet.findFirst({
     where: { id, project: { organizationId } },
-    select: { id: true, projectId: true },
+    select: { id: true, projectId: true, lockedAt: true },
   });
 }
 

@@ -43,7 +43,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ClipboardList, FileSpreadsheet, MoreHorizontal, Trash2 } from "lucide-react";
+import { ClipboardList, FileSpreadsheet, Lock, MoreHorizontal, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 
@@ -72,6 +72,7 @@ interface Timesheet {
     seferSayisi: number;
     birimFiyatSnapshot: number;
   }>;
+  lockedAt: string | null;
 }
 
 async function fetchProjects(): Promise<Project[]> {
@@ -115,8 +116,20 @@ async function createTimesheet(data: {
 
 async function deleteTimesheet(id: string) {
   const res = await fetch(`/api/timesheets/${id}`, { method: "DELETE" });
-  if (!res.ok) throw new Error("Puantaj silinemedi");
-  return res.json();
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error || "Puantaj silinemedi");
+  return body;
+}
+
+async function lockMonth(yil: number, ay: number): Promise<{ locked: number }> {
+  const res = await fetch("/api/timesheets/lock", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ yil, ay }),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error || "Dönem kapatılamadı");
+  return body;
 }
 
 const monthNames = [
@@ -191,12 +204,26 @@ export default function TimesheetPage() {
       toast({ title: "Puantaj silindi" });
       setDeleteId(null);
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Hata",
-        description: "Puantaj silinemedi",
+        description: error.message,
         variant: "destructive",
       });
+      setDeleteId(null);
+    },
+  });
+
+  const [lockMonthOpen, setLockMonthOpen] = useState(false);
+  const lockMonthMutation = useMutation({
+    mutationFn: () => lockMonth(listFilterYil, listFilterAy),
+    onSuccess: ({ locked }) => {
+      queryClient.invalidateQueries({ queryKey: ["timesheets"] });
+      setLockMonthOpen(false);
+      toast({ title: "Dönem kapatıldı", description: `${locked} puantaj kilitlendi.` });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Hata", description: error.message, variant: "destructive" });
     },
   });
 
@@ -226,6 +253,7 @@ export default function TimesheetPage() {
   };
 
   const hasTimesheets = (timesheets?.length ?? 0) > 0;
+  const unlockedCount = timesheets?.filter((ts) => !ts.lockedAt).length ?? 0;
 
   return (
     <div>
@@ -384,6 +412,12 @@ export default function TimesheetPage() {
                 </SelectContent>
               </Select>
             </div>
+            {unlockedCount > 0 ? (
+              <Button variant="outline" onClick={() => setLockMonthOpen(true)}>
+                <Lock className="w-4 h-4 mr-2" />
+                Ayı kapat
+              </Button>
+            ) : null}
             {hasTimesheets ? (
               <Button variant="outline" asChild>
                 <a href={`/api/timesheets/export?yil=${listFilterYil}&ay=${listFilterAy}`}>
@@ -432,9 +466,14 @@ export default function TimesheetPage() {
                         onClick={() => router.push(`/puantaj/${ts.id}`)}
                       >
                         <TableCell>
-                          <Badge variant="default">
-                            {monthNames[ts.ay - 1]} {ts.yil}
-                          </Badge>
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="default">
+                              {monthNames[ts.ay - 1]} {ts.yil}
+                            </Badge>
+                            {ts.lockedAt ? (
+                              <Lock className="h-3.5 w-3.5 text-amber-500" aria-label="Kilitli" />
+                            ) : null}
+                          </div>
                         </TableCell>
                         <TableCell onClick={(e) => e.stopPropagation()}>
                           <Link
@@ -477,6 +516,7 @@ export default function TimesheetPage() {
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
+                                disabled={Boolean(ts.lockedAt)}
                                 onClick={() => setDeleteId(ts.id)}
                                 className="text-destructive focus:text-destructive"
                               >
@@ -494,6 +534,30 @@ export default function TimesheetPage() {
           </div>
         )}
       </div>
+
+      <AlertDialog open={lockMonthOpen} onOpenChange={setLockMonthOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {monthNames[listFilterAy - 1]} {listFilterYil} dönemini kapat
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Bu dönemdeki {unlockedCount} kilitsiz puantaj kilitlenir; sefer girişleri değiştirilemez
+              ve puantajlar silinemez. Kiralık araçların tedarikçilerine &quot;puantaj kesinleşti&quot;
+              bildirimi gider. Kilidi yalnızca yönetici açabilir.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>İptal</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => lockMonthMutation.mutate()}
+              disabled={lockMonthMutation.isPending}
+            >
+              {lockMonthMutation.isPending ? "Kapatılıyor…" : "Dönemi kapat"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
         <AlertDialogContent>

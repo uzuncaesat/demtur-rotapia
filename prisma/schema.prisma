@@ -66,6 +66,7 @@ model User {
   supplier   Supplier? @relation(fields: [supplierId], references: [id])
 
   approvedExtraWorks ExtraWork[]
+  lockedTimesheets   Timesheet[]
   
   notifications Notification[]
 }
@@ -326,6 +327,11 @@ model Timesheet {
   
   vehicleId String
   vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  // Kilit (ay kapatma): doluysa girişler değiştirilemez, puantaj silinemez
+  lockedAt   DateTime?
+  lockedById String?
+  lockedBy   User?    @relation(fields: [lockedById], references: [id])
   
   entries   TimesheetEntry[]
   

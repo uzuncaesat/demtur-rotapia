@@ -59,6 +59,13 @@ export async function POST(
       );
     }
 
+    if (timesheet.lockedAt) {
+      return NextResponse.json(
+        { error: "Puantaj kilitli. Değişiklik için önce kilidi açın." },
+        { status: 409 }
+      );
+    }
+
     const body = await req.json();
     const { tarih, routeId, seferSayisi } = body;
 
@@ -132,6 +139,13 @@ export async function PUT(
       return NextResponse.json(
         { error: "Puantaj bulunamadı" },
         { status: 404 }
+      );
+    }
+
+    if (timesheet.lockedAt) {
+      return NextResponse.json(
+        { error: "Puantaj kilitli. Değişiklik için önce kilidi açın." },
+        { status: 409 }
       );
     }
 

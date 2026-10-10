@@ -32,7 +32,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FileSpreadsheet, Layers, Save, Trash2 } from "lucide-react";
+import { FileSpreadsheet, Layers, Lock, Save, Unlock, Trash2 } from "lucide-react";
+import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { BackButton } from "@/components/layout/back-button";
 import { useToast } from "@/components/ui/use-toast";
@@ -75,6 +76,8 @@ interface Timesheet {
     driver: { adSoyad: string } | null;
   };
   entries: TimesheetEntry[];
+  lockedAt: string | null;
+  lockedBy: { name: string } | null;
 }
 
 async function fetchTimesheet(id: string): Promise<Timesheet> {
@@ -101,6 +104,17 @@ async function saveEntries(
   });
   if (!res.ok) throw new Error("Girişler kaydedilemedi");
   return res.json();
+}
+
+async function setTimesheetLock(timesheetId: string, locked: boolean) {
+  const res = await fetch(`/api/timesheets/${timesheetId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ locked }),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error || "Kilit durumu değiştirilemedi");
+  return body;
 }
 
 async function deleteTimesheet(timesheetId: string) {
@@ -171,6 +185,9 @@ export default function TimesheetDetailPage() {
   const [bulkIncludeWeekends, setBulkIncludeWeekends] = useState(false);
   const [bulkIncludeHolidays, setBulkIncludeHolidays] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [lockDialogOpen, setLockDialogOpen] = useState(false);
+  const { data: session } = useSession();
+  const isAdmin = session?.user?.role === "ADMIN";
 
   const { data: timesheet, isLoading } = useQuery({
     queryKey: ["timesheet", id],
@@ -207,6 +224,19 @@ export default function TimesheetDetailPage() {
     },
     onError: () => {
       toast({ title: "Hata", description: "Kaydedilemedi", variant: "destructive" });
+    },
+  });
+
+  const lockMutation = useMutation({
+    mutationFn: (locked: boolean) => setTimesheetLock(id, locked),
+    onSuccess: (_data, locked) => {
+      queryClient.invalidateQueries({ queryKey: ["timesheet", id] });
+      queryClient.invalidateQueries({ queryKey: ["timesheets"] });
+      setLockDialogOpen(false);
+      toast({ title: locked ? "Puantaj kilitlendi" : "Kilit açıldı" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Hata", description: error.message, variant: "destructive" });
     },
   });
 
@@ -300,6 +330,7 @@ export default function TimesheetDetailPage() {
     return <div className="p-8 text-center">Puantaj bulunamadı</div>;
   }
 
+  const isLocked = Boolean(timesheet.lockedAt);
   const daysInMonth = getDaysInMonth(timesheet.yil, timesheet.ay);
   const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
 
@@ -343,12 +374,25 @@ export default function TimesheetDetailPage() {
         <div className="flex items-center gap-4">
           <BackButton fallbackHref="/puantaj" />
           <div>
-            <h1 className="text-2xl font-bold">
+            <h1 className="flex items-center gap-2 text-2xl font-bold">
               Puantaj - {monthNames[timesheet.ay - 1]} {timesheet.yil}
+              {isLocked ? (
+                <Badge variant="warning" className="gap-1">
+                  <Lock className="h-3 w-3" />
+                  Kilitli
+                </Badge>
+              ) : null}
             </h1>
             <p className="text-muted-foreground">
               {timesheet.project.ad} | {timesheet.vehicle.plaka} | {timesheet.vehicle.supplier?.firmaAdi ?? "Özmal"}
             </p>
+            {isLocked ? (
+              <p className="text-xs text-muted-foreground">
+                {timesheet.lockedBy?.name ?? "Bilinmiyor"} tarafından{" "}
+                {new Date(timesheet.lockedAt!).toLocaleDateString("tr-TR")} tarihinde kilitlendi.
+                Değişiklik için {isAdmin ? "kilidi açın" : "yöneticinin kilidi açması gerekir"}.
+              </p>
+            ) : null}
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -361,23 +405,47 @@ export default function TimesheetDetailPage() {
               Excel
             </a>
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="text-destructive border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
-            onClick={() => setDeleteDialogOpen(true)}
-            disabled={deleteMutation.isPending}
-          >
-            <Trash2 className="w-4 h-4 mr-2" />
-            Sil
-          </Button>
-          <Button
-            onClick={handleSave}
-            disabled={!hasChanges || saveMutation.isPending}
-          >
-            <Save className="w-4 h-4 mr-2" />
-            {saveMutation.isPending ? "Kaydediliyor..." : "Kaydet"}
-          </Button>
+          {isLocked ? (
+            isAdmin ? (
+              <Button
+                variant="outline"
+                onClick={() => lockMutation.mutate(false)}
+                disabled={lockMutation.isPending}
+              >
+                <Unlock className="w-4 h-4 mr-2" />
+                Kilidi aç
+              </Button>
+            ) : null
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                onClick={() => setLockDialogOpen(true)}
+                disabled={hasChanges || lockMutation.isPending}
+                title={hasChanges ? "Önce değişiklikleri kaydedin" : undefined}
+              >
+                <Lock className="w-4 h-4 mr-2" />
+                Kilitle
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="text-destructive border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => setDeleteDialogOpen(true)}
+                disabled={deleteMutation.isPending}
+              >
+                <Trash2 className="w-4 h-4 mr-2" />
+                Sil
+              </Button>
+              <Button
+                onClick={handleSave}
+                disabled={!hasChanges || saveMutation.isPending}
+              >
+                <Save className="w-4 h-4 mr-2" />
+                {saveMutation.isPending ? "Kaydediliyor..." : "Kaydet"}
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
@@ -413,7 +481,7 @@ export default function TimesheetDetailPage() {
       <Card className="mb-6">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Sefer Girişi</CardTitle>
-          {routes && routes.length > 0 && (
+          {routes && routes.length > 0 && !isLocked && (
             <Button
               variant="outline"
               size="sm"
@@ -500,6 +568,7 @@ export default function TimesheetDetailPage() {
                               type="number"
                               min="0"
                               value={value}
+                              disabled={isLocked}
                               onChange={(e) =>
                                 handleCellChange(route.id, day, e.target.value)
                               }
@@ -617,6 +686,28 @@ export default function TimesheetDetailPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={lockDialogOpen} onOpenChange={setLockDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Puantajı kilitle</AlertDialogTitle>
+            <AlertDialogDescription>
+              Kilitlenen puantajda sefer girişleri değiştirilemez ve puantaj silinemez.
+              Kiralık araçlarda tedarikçiye &quot;puantaj kesinleşti&quot; bildirimi gider.
+              Kilidi yalnızca yönetici açabilir.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>İptal</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => lockMutation.mutate(true)}
+              disabled={lockMutation.isPending}
+            >
+              {lockMutation.isPending ? "Kilitleniyor…" : "Kilitle"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
