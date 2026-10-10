@@ -55,7 +55,7 @@ interface Project {
 interface Vehicle {
   id: string;
   plaka: string;
-  supplier: { firmaAdi: string };
+  supplier: { firmaAdi: string } | null;
 }
 
 interface Timesheet {
@@ -66,7 +66,7 @@ interface Timesheet {
   vehicle: {
     id: string;
     plaka: string;
-    supplier: { id: string; firmaAdi: string };
+    supplier: { id: string; firmaAdi: string } | null;
   };
   entries: Array<{
     seferSayisi: number;
@@ -278,7 +278,7 @@ export default function TimesheetPage() {
                 <SelectContent>
                   {projectVehicles?.map((pv) => (
                     <SelectItem key={pv.vehicle.id} value={pv.vehicle.id}>
-                      {pv.vehicle.plaka} — {pv.vehicle.supplier.firmaAdi}
+                      {pv.vehicle.plaka} — {pv.vehicle.supplier?.firmaAdi ?? "Özmal"}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -440,7 +440,7 @@ export default function TimesheetPage() {
                           {ts.vehicle.plaka}
                         </TableCell>
                         <TableCell className="text-muted-foreground">
-                          {ts.vehicle.supplier.firmaAdi}
+                          {ts.vehicle.supplier?.firmaAdi ?? "Özmal"}
                         </TableCell>
                         <TableCell className="tabular-nums">
                           {totalTrips}

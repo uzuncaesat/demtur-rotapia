@@ -71,7 +71,7 @@ interface Timesheet {
   vehicle: {
     id: string;
     plaka: string;
-    supplier: { firmaAdi: string };
+    supplier: { firmaAdi: string } | null;
     driver: { adSoyad: string } | null;
   };
   entries: TimesheetEntry[];
@@ -347,7 +347,7 @@ export default function TimesheetDetailPage() {
               Puantaj - {monthNames[timesheet.ay - 1]} {timesheet.yil}
             </h1>
             <p className="text-muted-foreground">
-              {timesheet.project.ad} | {timesheet.vehicle.plaka} | {timesheet.vehicle.supplier.firmaAdi}
+              {timesheet.project.ad} | {timesheet.vehicle.plaka} | {timesheet.vehicle.supplier?.firmaAdi ?? "Özmal"}
             </p>
           </div>
         </div>
@@ -389,7 +389,7 @@ export default function TimesheetDetailPage() {
         <Card>
           <CardContent className="pt-6">
             <p className="text-sm text-muted-foreground">Tedarikçi</p>
-            <p className="font-medium">{timesheet.vehicle.supplier.firmaAdi}</p>
+            <p className="font-medium">{timesheet.vehicle.supplier?.firmaAdi ?? "Özmal"}</p>
           </CardContent>
         </Card>
         <Card>

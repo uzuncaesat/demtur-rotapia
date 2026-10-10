@@ -63,7 +63,7 @@ interface ProjectDetail {
       model: string | null;
       supplier: {
         firmaAdi: string;
-      };
+      } | null;
       driver: {
         adSoyad: string;
       } | null;
@@ -513,9 +513,9 @@ export default function ProjectDetailPage() {
                             Tüm araçlar atanmış
                           </SelectItem>
                         ) : (
-                          availableVehicles.map((v: { id: string; plaka: string; supplier: { firmaAdi: string } }) => (
+                          availableVehicles.map((v: { id: string; plaka: string; supplier: { firmaAdi: string } | null }) => (
                             <SelectItem key={v.id} value={v.id}>
-                              {v.plaka} - {v.supplier.firmaAdi}
+                              {v.plaka} - {v.supplier?.firmaAdi ?? "Özmal"}
                             </SelectItem>
                           ))
                         )}
@@ -576,7 +576,7 @@ export default function ProjectDetailPage() {
                             {pv.vehicle.marka} {pv.vehicle.model}
                           </p>
                         </TableCell>
-                        <TableCell>{pv.vehicle.supplier.firmaAdi}</TableCell>
+                        <TableCell>{pv.vehicle.supplier?.firmaAdi ?? "Özmal"}</TableCell>
                         <TableCell>
                           {pv.vehicle.driver?.adSoyad || (
                             <span className="text-muted-foreground">Atanmamış</span>

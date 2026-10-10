@@ -50,7 +50,7 @@ interface RouteDetail {
       vehicle: {
         id: string;
         plaka: string;
-        supplier: { firmaAdi: string };
+        supplier: { firmaAdi: string } | null;
         driver: { adSoyad: string } | null;
       };
     };
@@ -227,7 +227,7 @@ export default function ProjectRouteDetailPage() {
                       </Link>
                     </TableCell>
                     <TableCell>
-                      {vr.projectVehicle.vehicle.supplier.firmaAdi}
+                      {vr.projectVehicle.vehicle.supplier?.firmaAdi ?? "Özmal"}
                     </TableCell>
                     <TableCell>
                       {vr.projectVehicle.vehicle.driver?.adSoyad || (

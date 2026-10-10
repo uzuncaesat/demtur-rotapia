@@ -32,7 +32,7 @@ interface DriverDetail {
     model: string | null;
     supplier: {
       firmaAdi: string;
-    };
+    } | null;
   } | null;
   documents: Array<{
     id: string;
@@ -52,7 +52,7 @@ interface Vehicle {
   driverId: string | null;
   supplier: {
     firmaAdi: string;
-  };
+  } | null;
 }
 
 async function fetchDriver(id: string): Promise<DriverDetail> {
@@ -248,7 +248,7 @@ export default function DriverDetailPage() {
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Tedarikçi</p>
-                      <p className="font-medium">{driver.vehicle.supplier.firmaAdi}</p>
+                      <p className="font-medium">{driver.vehicle.supplier?.firmaAdi ?? "Özmal"}</p>
                     </div>
                   </div>
                 ) : (
@@ -325,7 +325,7 @@ export default function DriverDetailPage() {
                         <div>
                           <p className="font-medium">{vehicle.plaka}</p>
                           <p className="text-sm text-muted-foreground">
-                            {vehicle.marka || "-"} {vehicle.model || ""} | {vehicle.supplier.firmaAdi}
+                            {vehicle.marka || "-"} {vehicle.model || ""} | {vehicle.supplier?.firmaAdi ?? "Özmal"}
                           </p>
                         </div>
                         <Button
