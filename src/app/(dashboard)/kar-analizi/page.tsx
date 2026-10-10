@@ -274,7 +274,13 @@ export default function MarginPage() {
           ) : null}
 
           {isLoading ? (
-            <TableSkeleton columns={6} />
+            <div className="overflow-hidden rounded-lg border border-border bg-card">
+              <Table>
+                <TableBody>
+                  <TableSkeleton columns={6} />
+                </TableBody>
+              </Table>
+            </div>
           ) : !hasData ? (
             <EmptyState
               icon={TrendingUp}
