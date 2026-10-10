@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { isRegistrationOpen } from "@/lib/registration";
 
 // Giriş/kayıt gerektirmeyen sayfalar
 const publicPaths = ["/login", "/register"];
 
-// ALLOW_REGISTRATION=false ise /register -> /login yönlendir
-const registrationDisabled = process.env.ALLOW_REGISTRATION === "false";
+// Kayıt kapalıysa (ALLOW_REGISTRATION=true değilse) /register -> /login yönlendir
+const registrationDisabled = !isRegistrationOpen();
+
+// Auth kontrolünden muaf statik dosya uzantıları
+const STATIC_FILE = /\.(?:ico|png|jpg|jpeg|gif|svg|webp|avif|woff2?|ttf|otf|css|js|map|txt|xml|webmanifest)$/i;
 
 // Ana domain (subdomain tespiti için)
 const ROOT_DOMAIN = process.env.ROOT_DOMAIN || "uzhanerp.com";
@@ -75,8 +79,7 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith("/api/payments/webhook") ||
     pathname.startsWith("/api/cron/") ||
     pathname.startsWith("/_next") ||
-    pathname.includes("favicon") ||
-    pathname.includes(".")
+    (!pathname.startsWith("/api/") && STATIC_FILE.test(pathname))
   ) {
     return response;
   }

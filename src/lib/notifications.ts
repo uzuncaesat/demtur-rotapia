@@ -47,16 +47,17 @@ export async function createBulkNotifications(
 }
 
 /**
- * Belirli bir role sahip tüm kullanıcılara bildirim gönder
+ * Organizasyonda belirli bir role sahip kullanıcılara bildirim gönder
  */
 export async function notifyByRole(
+  organizationId: string,
   roles: string[],
   type: NotificationType,
   title: string,
   message: string
 ) {
   const users = await prisma.user.findMany({
-    where: { role: { in: roles } },
+    where: { organizationId, role: { in: roles } },
     select: { id: true },
   });
 

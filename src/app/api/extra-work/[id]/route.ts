@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { extraWorkSchema } from "@/lib/validations/extra-work";
-import { requireAuth, requireFactoryPriceEditAuth, getOrgFilter } from "@/lib/api-auth";
+import { requireAuth, requireFactoryPriceEditAuth, getOrgFilter, getOrgId } from "@/lib/api-auth";
+import { canEditFactoryPrice } from "@/lib/auth";
+import { belongsToOrg } from "@/lib/org-access";
 import { encryptExtraWorkPrices } from "@/lib/price-repository";
 import { mapExtraWorkForClient } from "@/lib/price-sanitize";
 
@@ -131,6 +133,13 @@ export async function PUT(
     const body = await req.json();
     const validated = extraWorkSchema.parse(body);
 
+    if (!(await belongsToOrg(validated, getOrgId(session!)))) {
+      return NextResponse.json(
+        { error: "Proje, araç veya tedarikçi bulunamadı" },
+        { status: 404 }
+      );
+    }
+
     if (validated.fabrikaFiyati != null) {
       const auth = await requireFactoryPriceEditAuth();
       if (auth.error) return auth.error;
@@ -147,7 +156,10 @@ export async function PUT(
         tarih: new Date(validated.tarih),
         aciklama: validated.aciklama,
         fiyat: prices.fiyat,
-        fabrikaFiyati: prices.fabrikaFiyati,
+        // Fabrika fiyatını göremeyen roller null gönderir; mevcut değeri koru
+        fabrikaFiyati: canEditFactoryPrice(session!.user.role)
+          ? prices.fabrikaFiyati
+          : existing.fabrikaFiyati,
         supplierId: validated.supplierId,
         vehicleId: validated.vehicleId,
         projectId: validated.projectId,

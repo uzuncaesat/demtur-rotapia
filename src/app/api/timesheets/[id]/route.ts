@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/api-auth";
+import { requireAuth, getOrgFilter, getOrgId, handleOrgError } from "@/lib/api-auth";
+import { findOrgTimesheet } from "@/lib/org-access";
 import { mapTimesheetEntriesForClient } from "@/lib/price-sanitize";
 
 // GET - Tek puantaj detayı
@@ -12,8 +13,8 @@ export async function GET(
     const { session, error } = await requireAuth();
     if (error) return error;
 
-    const timesheet = await prisma.timesheet.findUnique({
-      where: { id: params.id },
+    const timesheet = await prisma.timesheet.findFirst({
+      where: { id: params.id, project: { ...getOrgFilter(session!) } },
       include: {
         project: true,
         vehicle: {
@@ -43,6 +44,8 @@ export async function GET(
       entries: mapTimesheetEntriesForClient(timesheet.entries, session),
     });
   } catch (error) {
+    const orgError = handleOrgError(error);
+    if (orgError) return orgError;
     console.error("Timesheet GET error:", error);
     return NextResponse.json(
       { error: "Puantaj alınamadı" },
@@ -57,12 +60,25 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ) {
   try {
+    const { session, error } = await requireAuth();
+    if (error) return error;
+
+    const timesheet = await findOrgTimesheet(params.id, getOrgId(session!));
+    if (!timesheet) {
+      return NextResponse.json(
+        { error: "Puantaj bulunamadı" },
+        { status: 404 }
+      );
+    }
+
     await prisma.timesheet.delete({
       where: { id: params.id },
     });
 
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
+    const orgError = handleOrgError(error);
+    if (orgError) return orgError;
     console.error("Timesheet DELETE error:", error);
     if (error && typeof error === "object" && "code" in error && (error as { code: string }).code === "P2025") {
       return NextResponse.json(

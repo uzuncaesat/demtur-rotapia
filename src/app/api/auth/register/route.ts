@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isRegistrationOpen } from "@/lib/registration";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -18,12 +19,8 @@ export async function POST(req: NextRequest) {
     const rateLimitError = await checkRateLimit(`register:${ip}`);
     if (rateLimitError) return rateLimitError;
 
-    // Kayıt ALLOW_REGISTRATION=false ile kapatılabilir (şirket kullanımı için)
-    if (process.env.ALLOW_REGISTRATION === "false") {
-      return NextResponse.json(
-        { error: "Kayıt şu anda kapalı" },
-        { status: 403 }
-      );
+    if (!isRegistrationOpen()) {
+      return NextResponse.json({ error: "Kayıt şu anda kapalı" }, { status: 403 });
     }
 
     const body = await req.json();

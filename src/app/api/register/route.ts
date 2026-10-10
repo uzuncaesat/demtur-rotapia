@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isRegistrationOpen } from "@/lib/registration";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -19,6 +20,10 @@ const registerSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    if (!isRegistrationOpen()) {
+      return NextResponse.json({ error: "Kayıt şu anda kapalı" }, { status: 403 });
+    }
+
     // Rate limit
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0] || req.headers.get("x-real-ip") || "anonymous";
     const rateLimitError = await checkRateLimit(`org-register:${ip}`);

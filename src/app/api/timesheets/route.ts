@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { timesheetSchema } from "@/lib/validations";
-import { requireAuth, getOrgFilter } from "@/lib/api-auth";
+import { requireAuth, getOrgFilter, getOrgId, handleOrgError } from "@/lib/api-auth";
+import { findOrgProject, findOrgVehicle } from "@/lib/org-access";
 import {
   decryptTimesheetEntryPrices,
   mapTimesheetEntriesForClient,
@@ -77,6 +78,18 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const validatedData = timesheetSchema.parse(body);
 
+    const orgId = getOrgId(session!);
+    const [project, vehicle] = await Promise.all([
+      findOrgProject(validatedData.projectId, orgId),
+      findOrgVehicle(validatedData.vehicleId, orgId),
+    ]);
+    if (!project || !vehicle) {
+      return NextResponse.json(
+        { error: "Proje veya araç bulunamadı" },
+        { status: 404 }
+      );
+    }
+
     // Check if timesheet already exists
     let timesheet = await prisma.timesheet.findUnique({
       where: {
@@ -124,6 +137,8 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (error: unknown) {
+    const orgError = handleOrgError(error);
+    if (orgError) return orgError;
     console.error("Timesheets POST error:", error);
     if (error && typeof error === "object" && "errors" in error) {
       return NextResponse.json(

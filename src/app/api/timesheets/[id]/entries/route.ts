@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/api-auth";
+import { requireAuth, getOrgId, handleOrgError } from "@/lib/api-auth";
+import { findOrgTimesheet } from "@/lib/org-access";
 import { encryptTimesheetSnapshots } from "@/lib/price-repository";
 import { mapTimesheetEntriesForClient, mapTimesheetEntryForClient } from "@/lib/price-sanitize";
 
@@ -13,6 +14,14 @@ export async function GET(
     const { session, error } = await requireAuth();
     if (error) return error;
 
+    const timesheet = await findOrgTimesheet(params.id, getOrgId(session!));
+    if (!timesheet) {
+      return NextResponse.json(
+        { error: "Puantaj bulunamadı" },
+        { status: 404 }
+      );
+    }
+
     const entries = await prisma.timesheetEntry.findMany({
       where: { timesheetId: params.id },
       include: {
@@ -23,6 +32,8 @@ export async function GET(
 
     return NextResponse.json(mapTimesheetEntriesForClient(entries, session));
   } catch (error) {
+    const orgError = handleOrgError(error);
+    if (orgError) return orgError;
     console.error("Timesheet entries GET error:", error);
     return NextResponse.json(
       { error: "Girişler alınamadı" },
@@ -40,6 +51,14 @@ export async function POST(
     const { session, error: authError } = await requireAuth();
     if (authError) return authError;
 
+    const timesheet = await findOrgTimesheet(params.id, getOrgId(session!));
+    if (!timesheet) {
+      return NextResponse.json(
+        { error: "Puantaj bulunamadı" },
+        { status: 404 }
+      );
+    }
+
     const body = await req.json();
     const { tarih, routeId, seferSayisi } = body;
 
@@ -50,8 +69,8 @@ export async function POST(
       );
     }
 
-    const route = await prisma.route.findUnique({
-      where: { id: routeId },
+    const route = await prisma.route.findFirst({
+      where: { id: routeId, projectId: timesheet.projectId },
     });
 
     if (!route) {
@@ -89,6 +108,8 @@ export async function POST(
 
     return NextResponse.json(mapTimesheetEntryForClient(entry, session));
   } catch (error) {
+    const orgError = handleOrgError(error);
+    if (orgError) return orgError;
     console.error("Timesheet entry POST error:", error);
     return NextResponse.json(
       { error: "Giriş kaydedilemedi" },
@@ -106,6 +127,14 @@ export async function PUT(
     const { session, error: authError } = await requireAuth();
     if (authError) return authError;
 
+    const timesheet = await findOrgTimesheet(params.id, getOrgId(session!));
+    if (!timesheet) {
+      return NextResponse.json(
+        { error: "Puantaj bulunamadı" },
+        { status: 404 }
+      );
+    }
+
     const body = await req.json();
     const { entries } = body;
 
@@ -118,7 +147,7 @@ export async function PUT(
 
     const routeIds = Array.from(new Set(entries.map((e: { routeId: string }) => e.routeId)));
     const routes = await prisma.route.findMany({
-      where: { id: { in: routeIds as string[] } },
+      where: { id: { in: routeIds as string[] }, projectId: timesheet.projectId },
     });
     const routeMap = new Map(routes.map((r) => [r.id, r]));
 
@@ -170,6 +199,8 @@ export async function PUT(
 
     return NextResponse.json(mapTimesheetEntriesForClient(updatedEntries, session));
   } catch (error) {
+    const orgError = handleOrgError(error);
+    if (orgError) return orgError;
     console.error("Timesheet entries PUT error:", error);
     return NextResponse.json(
       { error: "Girişler güncellenemedi" },

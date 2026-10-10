@@ -18,30 +18,38 @@ export async function POST(req: NextRequest) {
     const body = await req.text();
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
-    // Webhook secret varsa imza doğrulaması yap
-    if (webhookSecret) {
-      const signature = headers().get("stripe-signature");
-      if (!signature) {
-        return NextResponse.json({ error: "İmza yok" }, { status: 400 });
-      }
+    // İmza doğrulaması zorunlu: secret yoksa webhook kabul edilmez
+    if (!webhookSecret) {
+      return NextResponse.json({ error: "Webhook yapılandırılmamış" }, { status: 503 });
+    }
 
-      // Basit timestamp + signature doğrulaması
-      const elements = signature.split(",");
-      const timestampStr = elements.find((e) => e.startsWith("t="))?.split("=")[1];
-      const signatureStr = elements.find((e) => e.startsWith("v1="))?.split("=")[1];
+    const signature = headers().get("stripe-signature");
+    if (!signature) {
+      return NextResponse.json({ error: "İmza yok" }, { status: 400 });
+    }
 
-      if (!timestampStr || !signatureStr) {
-        return NextResponse.json({ error: "Geçersiz imza formatı" }, { status: 400 });
-      }
+    const elements = signature.split(",");
+    const timestampStr = elements.find((e) => e.startsWith("t="))?.split("=")[1];
+    const signatureStr = elements.find((e) => e.startsWith("v1="))?.split("=")[1];
 
-      const expectedSignature = crypto
-        .createHmac("sha256", webhookSecret)
-        .update(`${timestampStr}.${body}`)
-        .digest("hex");
+    if (!timestampStr || !signatureStr) {
+      return NextResponse.json({ error: "Geçersiz imza formatı" }, { status: 400 });
+    }
 
-      if (signatureStr !== expectedSignature) {
-        return NextResponse.json({ error: "İmza doğrulaması başarısız" }, { status: 400 });
-      }
+    // Tekrar oynatma (replay) koruması: 5 dakikadan eski imzaları reddet
+    const timestamp = Number(timestampStr);
+    if (!Number.isFinite(timestamp) || Math.abs(Date.now() / 1000 - timestamp) > 300) {
+      return NextResponse.json({ error: "İmza zaman aşımı" }, { status: 400 });
+    }
+
+    const expected = Buffer.from(
+      crypto.createHmac("sha256", webhookSecret).update(`${timestampStr}.${body}`).digest("hex"),
+      "utf8"
+    );
+    const received = Buffer.from(signatureStr, "utf8");
+
+    if (expected.length !== received.length || !crypto.timingSafeEqual(expected, received)) {
+      return NextResponse.json({ error: "İmza doğrulaması başarısız" }, { status: 400 });
     }
 
     const event = JSON.parse(body);

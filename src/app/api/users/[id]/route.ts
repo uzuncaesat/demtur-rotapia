@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAdminAuth } from "@/lib/api-auth";
+import { requireAdminAuth, getOrgId, handleOrgError } from "@/lib/api-auth";
+import { findOrgUser } from "@/lib/org-access";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,15 @@ export async function PATCH(
     if (auth.error) return auth.error;
 
     const id = params.id;
+    const orgId = getOrgId(auth.session!);
+    const targetUser = await findOrgUser(id, orgId);
+    if (!targetUser) {
+      return NextResponse.json(
+        { error: "Kullanıcı bulunamadı" },
+        { status: 404 }
+      );
+    }
+
     const body = await req.json();
     const { role } = body;
 
@@ -28,13 +38,9 @@ export async function PATCH(
 
     // Son ADMIN'ı rolünden düşürmeyi engelle
     if (role !== "ADMIN") {
-      const currentUser = await prisma.user.findUnique({
-        where: { id },
-        select: { role: true },
-      });
-      if (currentUser?.role === "ADMIN") {
+      if (targetUser.role === "ADMIN") {
         const adminCount = await prisma.user.count({
-          where: { role: "ADMIN" },
+          where: { role: "ADMIN", organizationId: orgId },
         });
         if (adminCount <= 1) {
           return NextResponse.json(
@@ -58,6 +64,8 @@ export async function PATCH(
 
     return NextResponse.json(user);
   } catch (error) {
+    const orgError = handleOrgError(error);
+    if (orgError) return orgError;
     console.error("Users PATCH error:", error);
     return NextResponse.json(
       { error: "Kullanıcı güncellenemedi" },
@@ -76,11 +84,9 @@ export async function DELETE(
     if (auth.error) return auth.error;
 
     const id = params.id;
+    const orgId = getOrgId(auth.session!);
 
-    const targetUser = await prisma.user.findUnique({
-      where: { id },
-      select: { id: true, role: true, email: true },
-    });
+    const targetUser = await findOrgUser(id, orgId);
 
     if (!targetUser) {
       return NextResponse.json(
@@ -100,7 +106,7 @@ export async function DELETE(
     // Son ADMIN'ı silmeyi engelle
     if (targetUser.role === "ADMIN") {
       const adminCount = await prisma.user.count({
-        where: { role: "ADMIN" },
+        where: { role: "ADMIN", organizationId: orgId },
       });
       if (adminCount <= 1) {
         return NextResponse.json(
@@ -116,6 +122,8 @@ export async function DELETE(
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    const orgError = handleOrgError(error);
+    if (orgError) return orgError;
     console.error("Users DELETE error:", error);
     return NextResponse.json(
       { error: "Kullanıcı silinemedi" },

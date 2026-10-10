@@ -1,16 +1,17 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminAuth } from "@/lib/api-auth";
+import { requireAdminAuth, getOrgId, handleOrgError } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
 
-// GET - Tüm organizasyonları listele (sadece super admin)
+// GET - Kullanıcının kendi organizasyonu (platform yöneticisi rolü yok)
 export async function GET() {
   try {
     const { session, error } = await requireAdminAuth();
     if (error) return error;
 
     const organizations = await prisma.organization.findMany({
+      where: { id: getOrgId(session!) },
       include: {
         _count: {
           select: {
@@ -25,52 +26,17 @@ export async function GET() {
 
     return NextResponse.json(organizations);
   } catch (error) {
+    const orgError = handleOrgError(error);
+    if (orgError) return orgError;
     console.error("Organizations GET error:", error);
     return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
   }
 }
 
-// POST - Yeni organizasyon oluştur
-export async function POST(req: NextRequest) {
-  try {
-    const { session, error } = await requireAdminAuth();
-    if (error) return error;
-
-    const body = await req.json();
-    const { name, slug, plan, maxVehicles } = body;
-
-    if (!name || !slug) {
-      return NextResponse.json(
-        { error: "Firma adı ve slug zorunludur" },
-        { status: 400 }
-      );
-    }
-
-    // Slug benzersiz mi kontrol
-    const existingOrg = await prisma.organization.findUnique({
-      where: { slug },
-    });
-
-    if (existingOrg) {
-      return NextResponse.json(
-        { error: "Bu slug zaten kullanılıyor" },
-        { status: 409 }
-      );
-    }
-
-    const organization = await prisma.organization.create({
-      data: {
-        name,
-        slug: slug.toLowerCase().replace(/[^a-z0-9-]/g, ""),
-        plan: plan || "starter",
-        maxVehicles: maxVehicles || 10,
-        trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 14 gün deneme
-      },
-    });
-
-    return NextResponse.json(organization, { status: 201 });
-  } catch (error) {
-    console.error("Organization POST error:", error);
-    return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
-  }
+// POST - Kapalı: organizasyon oluşturma yalnızca kayıt akışı (/api/register) ile yapılır
+export async function POST() {
+  return NextResponse.json(
+    { error: "Bu işlem desteklenmiyor" },
+    { status: 403 }
+  );
 }

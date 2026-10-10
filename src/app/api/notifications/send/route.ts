@@ -1,7 +1,8 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth } from "@/lib/api-auth";
+import { requireAuth, getOrgId, handleOrgError } from "@/lib/api-auth";
+import { findOrgSupplier, findOrgUser } from "@/lib/org-access";
 import { prisma } from "@/lib/prisma";
 import { createNotification, notifySupplier, notifyByRole } from "@/lib/notifications";
 import type { NotificationType } from "@/lib/notifications";
@@ -12,6 +13,11 @@ export async function POST(req: NextRequest) {
   try {
     const { session, error } = await requireAuth();
     if (error) return error;
+
+    if (session!.user.role === "SUPPLIER") {
+      return NextResponse.json({ error: "Bildirim gönderme yetkiniz yok" }, { status: 403 });
+    }
+    const orgId = getOrgId(session!);
 
     const body = await req.json();
     const { type, title, message, targetUserId, targetSupplierId, targetRoles } = body;
@@ -27,6 +33,9 @@ export async function POST(req: NextRequest) {
 
     // Belirli bir kullanıcıya gönder
     if (targetUserId) {
+      if (!(await findOrgUser(targetUserId, orgId))) {
+        return NextResponse.json({ error: "Kullanıcı bulunamadı" }, { status: 404 });
+      }
       await createNotification({
         userId: targetUserId,
         type: notifType,
@@ -38,6 +47,9 @@ export async function POST(req: NextRequest) {
 
     // Tedarikçiye gönder
     if (targetSupplierId) {
+      if (!(await findOrgSupplier(targetSupplierId, orgId))) {
+        return NextResponse.json({ error: "Tedarikçi bulunamadı" }, { status: 404 });
+      }
       await notifySupplier(targetSupplierId, notifType, title, message);
       
       // Rapor hazır ise e-posta da gönder
@@ -71,7 +83,7 @@ export async function POST(req: NextRequest) {
 
     // Belirli rollere gönder
     if (targetRoles && Array.isArray(targetRoles)) {
-      await notifyByRole(targetRoles, notifType, title, message);
+      await notifyByRole(orgId, targetRoles, notifType, title, message);
       return NextResponse.json({ success: true, target: "roles" });
     }
 
@@ -80,6 +92,8 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   } catch (error) {
+    const orgError = handleOrgError(error);
+    if (orgError) return orgError;
     console.error("Send notification error:", error);
     return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
   }

@@ -9,10 +9,10 @@ import { sendEmail, documentExpiryEmailHtml } from "@/lib/email";
 // Günde 1 kez çalışması yeterli
 export async function GET(req: NextRequest) {
   try {
-    // Cron secret kontrolü (opsiyonel güvenlik)
+    // Cron secret zorunlu (Vercel Cron "Authorization: Bearer <CRON_SECRET>" gönderir)
     const authHeader = req.headers.get("authorization");
     const cronSecret = process.env.CRON_SECRET;
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return NextResponse.json({ error: "Yetkisiz" }, { status: 401 });
     }
 
@@ -48,11 +48,13 @@ export async function GET(req: NextRequest) {
             select: {
               plaka: true,
               supplierId: true,
+              organizationId: true,
             },
           },
           driver: {
             select: {
               adSoyad: true,
+              organizationId: true,
             },
           },
         },
@@ -71,9 +73,12 @@ export async function GET(req: NextRequest) {
 
         const validToStr = doc.validTo ? new Intl.DateTimeFormat("tr-TR").format(new Date(doc.validTo)) : "-";
 
-        // Admin ve Manager'lara bildir
+        // Evrakın organizasyonundaki Admin ve Manager'lara bildir
+        const organizationId = doc.vehicle?.organizationId ?? doc.driver?.organizationId;
+        if (!organizationId) continue;
+
         const adminsAndManagers = await prisma.user.findMany({
-          where: { role: { in: ["ADMIN", "MANAGER"] } },
+          where: { organizationId, role: { in: ["ADMIN", "MANAGER"] } },
           select: { id: true, email: true },
         });
 

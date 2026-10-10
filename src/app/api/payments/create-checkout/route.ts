@@ -2,8 +2,6 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-auth";
-import { prisma } from "@/lib/prisma";
-import { PLAN_DEFINITIONS, PlanType } from "@/lib/subscription";
 
 /**
  * Stripe Checkout Session oluştur
@@ -41,21 +39,10 @@ export async function POST(req: NextRequest) {
 
     const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
     if (!stripeSecretKey) {
-      // Stripe yoksa doğrudan plan yükselt (test modu)
-      const planDef = PLAN_DEFINITIONS[plan as PlanType];
-      await prisma.organization.update({
-        where: { id: orgId },
-        data: {
-          plan,
-          maxVehicles: planDef.limits.maxVehicles,
-          trialEndsAt: null,
-        },
-      });
-      return NextResponse.json({
-        success: true,
-        mode: "direct",
-        message: "Plan güncellendi (Stripe yapılandırılmamış - doğrudan güncelleme)",
-      });
+      return NextResponse.json(
+        { error: "Ödeme sistemi yapılandırılmamış" },
+        { status: 503 }
+      );
     }
 
     // Stripe price ID'leri

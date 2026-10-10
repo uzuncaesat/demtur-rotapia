@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { routeSchema } from "@/lib/validations";
-import { requireAuth, requireFactoryPriceEditAuth, getOrgFilter } from "@/lib/api-auth";
+import { requireAuth, requireFactoryPriceEditAuth, getOrgFilter, getOrgId, handleOrgError } from "@/lib/api-auth";
+import { findOrgProject } from "@/lib/org-access";
 import { encryptRoutePrices } from "@/lib/price-repository";
 import { mapRouteForClient, mapRoutesForClient } from "@/lib/price-sanitize";
 
@@ -71,6 +72,13 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const validatedData = routeSchema.parse(body);
 
+    if (!(await findOrgProject(validatedData.projectId, getOrgId(session!)))) {
+      return NextResponse.json(
+        { error: "Proje bulunamadı" },
+        { status: 404 }
+      );
+    }
+
     // Fabrika fiyatı sadece ADMIN tarafından set edilebilir
     if (validatedData.fabrikaFiyati != null) {
       const auth = await requireFactoryPriceEditAuth();
@@ -103,6 +111,8 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (error: unknown) {
+    const orgError = handleOrgError(error);
+    if (orgError) return orgError;
     console.error("Routes POST error:", error);
     if (error && typeof error === "object" && "errors" in error) {
       return NextResponse.json(

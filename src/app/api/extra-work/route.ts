@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { extraWorkSchema } from "@/lib/validations/extra-work";
-import { requireAuth, requireFactoryPriceEditAuth, getOrgFilter } from "@/lib/api-auth";
+import { requireAuth, requireFactoryPriceEditAuth, getOrgFilter, getOrgId, handleOrgError } from "@/lib/api-auth";
+import { belongsToOrg } from "@/lib/org-access";
 import { encryptExtraWorkPrices } from "@/lib/price-repository";
 import { mapExtraWorkForClient, mapExtraWorksForClient } from "@/lib/price-sanitize";
 
@@ -76,6 +77,13 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const validated = extraWorkSchema.parse(body);
 
+    if (!(await belongsToOrg(validated, getOrgId(session!)))) {
+      return NextResponse.json(
+        { error: "Proje, araç veya tedarikçi bulunamadı" },
+        { status: 404 }
+      );
+    }
+
     if (validated.fabrikaFiyati != null) {
       const auth = await requireFactoryPriceEditAuth();
       if (auth.error) return auth.error;
@@ -118,6 +126,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(mapExtraWorkForClient(extraWork, session!), { status: 201 });
   } catch (error) {
+    const orgError = handleOrgError(error);
+    if (orgError) return orgError;
     console.error("Extra work create error:", error);
     if (error instanceof Error && error.name === "ZodError") {
       return NextResponse.json(

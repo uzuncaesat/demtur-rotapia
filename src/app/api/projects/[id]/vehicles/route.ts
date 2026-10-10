@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/api-auth";
+import { requireAuth, getOrgId, handleOrgError } from "@/lib/api-auth";
+import { findOrgProject, findOrgProjectVehicle, findOrgVehicle } from "@/lib/org-access";
 import { mapRouteForClient } from "@/lib/price-sanitize";
 
 // GET - Projedeki araçları listele
@@ -11,6 +12,10 @@ export async function GET(
   try {
     const { session, error } = await requireAuth();
     if (error) return error;
+
+    if (!(await findOrgProject(params.id, getOrgId(session!)))) {
+      return NextResponse.json({ error: "Proje bulunamadı" }, { status: 404 });
+    }
 
     const projectVehicles = await prisma.projectVehicle.findMany({
       where: { projectId: params.id },
@@ -39,6 +44,8 @@ export async function GET(
       }))
     );
   } catch (error) {
+    const orgError = handleOrgError(error);
+    if (orgError) return orgError;
     console.error("Project vehicles GET error:", error);
     return NextResponse.json(
       { error: "Araçlar alınamadı" },
@@ -53,6 +60,9 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
+    const { session, error: authError } = await requireAuth();
+    if (authError) return authError;
+
     const body = await req.json();
     const { vehicleId } = body;
 
@@ -60,6 +70,18 @@ export async function POST(
       return NextResponse.json(
         { error: "Araç ID zorunludur" },
         { status: 400 }
+      );
+    }
+
+    const orgId = getOrgId(session!);
+    const [project, vehicle] = await Promise.all([
+      findOrgProject(params.id, orgId),
+      findOrgVehicle(vehicleId, orgId),
+    ]);
+    if (!project || !vehicle) {
+      return NextResponse.json(
+        { error: "Proje veya araç bulunamadı" },
+        { status: 404 }
       );
     }
 
@@ -97,6 +119,8 @@ export async function POST(
 
     return NextResponse.json(projectVehicle, { status: 201 });
   } catch (error) {
+    const orgError = handleOrgError(error);
+    if (orgError) return orgError;
     console.error("Project vehicle POST error:", error);
     return NextResponse.json(
       { error: "Araç projeye atanamadı" },
@@ -106,8 +130,14 @@ export async function POST(
 }
 
 // DELETE - Projeden araç kaldır
-export async function DELETE(req: NextRequest) {
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
   try {
+    const { session, error: authError } = await requireAuth();
+    if (authError) return authError;
+
     const { searchParams } = new URL(req.url);
     const projectVehicleId = searchParams.get("projectVehicleId");
 
@@ -118,12 +148,22 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
+    const projectVehicle = await findOrgProjectVehicle(projectVehicleId, getOrgId(session!));
+    if (!projectVehicle || projectVehicle.projectId !== params.id) {
+      return NextResponse.json(
+        { error: "Atama bulunamadı" },
+        { status: 404 }
+      );
+    }
+
     await prisma.projectVehicle.delete({
       where: { id: projectVehicleId },
     });
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    const orgError = handleOrgError(error);
+    if (orgError) return orgError;
     console.error("Project vehicle DELETE error:", error);
     return NextResponse.json(
       { error: "Araç projeden kaldırılamadı" },

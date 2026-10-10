@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isRegistrationOpen } from "@/lib/registration";
 import { z } from "zod";
 
 const verifySchema = z.object({
@@ -9,6 +10,10 @@ const verifySchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    if (!isRegistrationOpen()) {
+      return NextResponse.json({ error: "Kayıt şu anda kapalı" }, { status: 403 });
+    }
+
     const body = await req.json();
     const { email, code } = verifySchema.parse(body);
 

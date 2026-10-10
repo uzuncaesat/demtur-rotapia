@@ -15,8 +15,11 @@ async function main() {
     return;
   }
 
-  const adminPassword = process.env.ADMIN_PASSWORD || "admin123";
-  const managerPassword = process.env.MANAGER_PASSWORD || "manager123";
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  const managerPassword = process.env.MANAGER_PASSWORD;
+  if (!adminPassword || !managerPassword || adminPassword.length < 12 || managerPassword.length < 12) {
+    throw new Error("ADMIN_PASSWORD ve MANAGER_PASSWORD en az 12 karakter olarak tanımlanmalı");
+  }
 
   const hashedAdminPassword = await bcrypt.hash(adminPassword, 10);
   await prisma.user.upsert({
