@@ -6,7 +6,7 @@ import { SMS_ENABLED } from "@/lib/features";
 // Müşteri başına ayrı kurulum: public kayıt yok, hesapları firma yöneticisi açar.
 
 // Giriş gerektirmeyen sayfalar
-const publicPaths = ["/login"];
+const publicPaths = ["/login", "/api/password-reset"];
 
 // Kaldırılan eski kayıt adresleri → giriş
 const legacyRegistrationPaths = ["/register", "/kayit"];

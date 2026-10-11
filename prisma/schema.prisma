@@ -60,6 +60,13 @@ model User {
   // Giriş kilidi: art arda hatalı şifre denemesi sayısı ve kilit bitiş zamanı
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime?
+
+  // "Şifremi unuttum": e-postayla gönderilen 6 haneli kodun özeti (kodun kendisi saklanmaz)
+  resetCodeHash     String?
+  resetCodeExpires  DateTime?
+  resetCodeAttempts Int       @default(0)
+  resetRequestedAt  DateTime?
+  resetRequestCount Int       @default(0) // son 24 saatte gönderilen kod sayısı (tahmin saldırısına karşı)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   

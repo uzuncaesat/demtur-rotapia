@@ -4,7 +4,7 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Eye, EyeOff, Loader2, Lock, User } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, KeyRound, Loader2, Lock, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RotapiaLogo } from "@/components/brand/logo";
 
@@ -79,12 +79,138 @@ function Message({ kind, children }: { kind: "error" | "success" | "info"; child
   );
 }
 
+async function postReset(payload: Record<string, string>) {
+  const res = await fetch("/api/password-reset", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error || "İşlem başarısız");
+  return body as { message?: string };
+}
+
+// Şifremi unuttum: 1) e-posta → kod gönderilir  2) kod + yeni şifre
+function ForgotPasswordForm({ onDone, onBack }: { onDone: () => void; onBack: () => void }) {
+  const [step, setStep] = useState<"email" | "code">("email");
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+
+  const requestCode = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      const { message } = await postReset({ action: "request", email });
+      setInfo(message ?? null);
+      setStep("code");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "İşlem başarısız");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const confirm = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    const form = new FormData(e.currentTarget);
+    try {
+      await postReset({
+        action: "confirm",
+        email,
+        kod: String(form.get("kod") ?? ""),
+        yeniSifre: String(form.get("yeniSifre") ?? ""),
+        yeniSifreTekrar: String(form.get("yeniSifreTekrar") ?? ""),
+      });
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "İşlem başarısız");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="w-full max-w-[17rem] space-y-6">
+      <h1 className="text-[1.75rem] font-bold tracking-tight text-white">Şifre Sıfırla</h1>
+      {step === "email" ? (
+        <form onSubmit={requestCode} className="space-y-5">
+          <p className="text-xs text-white/60">Hesabınızın e-postasını girin; size 6 haneli bir kod gönderelim.</p>
+          <GlassInput
+            icon={User}
+            type="email"
+            placeholder="E-posta"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          {error ? <Message kind="error">{error}</Message> : null}
+          <GlassButton type="submit" className="w-full py-3" disabled={loading}>
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {loading ? "Gönderiliyor…" : "Kod gönder"}
+          </GlassButton>
+        </form>
+      ) : (
+        <form onSubmit={confirm} className="space-y-5">
+          {info ? <Message kind="info">{info}</Message> : null}
+          <GlassInput
+            icon={KeyRound}
+            name="kod"
+            inputMode="numeric"
+            pattern="[0-9]{6}"
+            maxLength={6}
+            placeholder="6 haneli kod"
+            autoComplete="one-time-code"
+            required
+          />
+          <GlassInput icon={Lock} name="yeniSifre" type="password" placeholder="Yeni şifre" autoComplete="new-password" required />
+          <GlassInput
+            icon={Lock}
+            name="yeniSifreTekrar"
+            type="password"
+            placeholder="Yeni şifre (tekrar)"
+            autoComplete="new-password"
+            required
+          />
+          <p className="text-[11px] text-white/45">En az 10 karakter, harf ve rakam içermeli.</p>
+          {error ? <Message kind="error">{error}</Message> : null}
+          <GlassButton type="submit" className="w-full py-3" disabled={loading}>
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {loading ? "Kaydediliyor…" : "Şifreyi değiştir"}
+          </GlassButton>
+          <button
+            type="button"
+            onClick={() => requestCode()}
+            disabled={loading}
+            className="w-full text-center text-xs text-white/50 hover:text-white/80"
+          >
+            Kod gelmedi mi? Yeniden gönder
+          </button>
+        </form>
+      )}
+      <button
+        type="button"
+        onClick={onBack}
+        className="inline-flex items-center gap-1.5 text-xs text-white/60 hover:text-white"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" /> Giriş ekranına dön
+      </button>
+    </div>
+  );
+}
+
 function LoginForm({ onSwitch, notice }: { onSwitch: () => void; notice: string | null }) {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgot, setForgot] = useState(false);
+  const [resetDone, setResetDone] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -112,6 +238,19 @@ function LoginForm({ onSwitch, notice }: { onSwitch: () => void; notice: string 
     }
   };
 
+  if (forgot) {
+    return (
+      <ForgotPasswordForm
+        onBack={() => setForgot(false)}
+        onDone={() => {
+          setForgot(false);
+          setResetDone(true);
+          setError(null);
+        }}
+      />
+    );
+  }
+
   return (
     <form onSubmit={handleSubmit} className="w-full max-w-[17rem] space-y-6">
       <h1 className="text-[1.75rem] font-bold tracking-tight text-white">Giriş Yap</h1>
@@ -137,7 +276,11 @@ function LoginForm({ onSwitch, notice }: { onSwitch: () => void; notice: string 
         />
       </div>
 
-      {notice ? <Message kind="success">{notice}</Message> : null}
+      {resetDone ? (
+        <Message kind="success">Şifreniz değiştirildi. Yeni şifrenizle giriş yapabilirsiniz.</Message>
+      ) : notice ? (
+        <Message kind="success">{notice}</Message>
+      ) : null}
       {error ? <Message kind="error">{error}</Message> : null}
 
       <GlassButton type="submit" className="w-full py-3" disabled={loading}>
@@ -152,12 +295,9 @@ function LoginForm({ onSwitch, notice }: { onSwitch: () => void; notice: string 
             Kayıt Ol
           </button>
         </p>
-        <button type="button" onClick={() => setForgotOpen((v) => !v)} className="text-white/50 hover:text-white/80">
+        <button type="button" onClick={() => setForgot(true)} className="text-white/50 hover:text-white/80">
           Şifrenizi mi unuttunuz?
         </button>
-        {forgotOpen ? (
-          <p className="text-white/50">Şifre sıfırlama için sistem yöneticinize başvurun.</p>
-        ) : null}
       </div>
     </form>
   );
