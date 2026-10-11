@@ -132,7 +132,17 @@ export async function GET(req: NextRequest) {
     let vehicleReportPlaka: string | null = null;
     let factoryProjectIds: string[] = [];
 
-    const useFactoryPricing = isFactoryReport;
+    // Araç raporunda fiyat seçimi: tedarikci (varsayılan) | fabrika | ikisi
+    const fiyatTipiParam = searchParams.get("fiyatTipi");
+    const vehicleFiyatTipi: "tedarikci" | "fabrika" | "ikisi" =
+      fiyatTipiParam === "fabrika" || fiyatTipiParam === "ikisi" ? fiyatTipiParam : "tedarikci";
+    const pricingModes: boolean[] = isFactoryReport
+      ? [true]
+      : isVehicleReport
+        ? vehicleFiyatTipi === "ikisi"
+          ? [false, true]
+          : [vehicleFiyatTipi === "fabrika"]
+        : [false];
 
     const startDate = new Date(parseInt(yil!, 10), parseInt(ay!, 10) - 1, 1);
     const endDate = new Date(parseInt(yil!, 10), parseInt(ay!, 10), 1);
@@ -324,55 +334,118 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Calculate puantaj totals
-    let puantajTotal = 0;
-    let puantajKdv = 0;
+    // Fiyat tipine göre (tedarikçi / fabrika) puantaj + ek iş hesabı.
+    // Araç raporunda "ikisi" seçilirse iki bölüm üretilir.
+    const computeSection = (useFactoryPricing: boolean) => {
+      let puantajTotal = 0;
+      let puantajKdv = 0;
+      const summaryRows: TableCell[][] = [];
 
-    const summaryRows: TableCell[][] = [];
+      timesheets.forEach((ts) => {
+        const routeTotals = new Map<string, { sefer: number; tutar: number; kdv: number; birimFiyat: number }>();
 
-    timesheets.forEach((ts) => {
-      const routeTotals = new Map<string, { sefer: number; tutar: number; kdv: number; birimFiyat: number }>();
+        ts.entries.forEach((entry) => {
+          const existing = routeTotals.get(entry.routeId) || { sefer: 0, tutar: 0, kdv: 0, birimFiyat: 0 };
 
-      ts.entries.forEach((entry) => {
-        const existing = routeTotals.get(entry.routeId) || { sefer: 0, tutar: 0, kdv: 0, birimFiyat: 0 };
-        
-        const priceToUse = resolveTimesheetEntryPrice(entry, useFactoryPricing);
-        
-        const lineTotal = entry.seferSayisi * priceToUse;
-        const lineKdv = lineTotal * (entry.kdvOraniSnapshot / 100);
+          const priceToUse = resolveTimesheetEntryPrice(entry, useFactoryPricing);
 
-        routeTotals.set(entry.routeId, {
-          sefer: existing.sefer + entry.seferSayisi,
-          tutar: existing.tutar + lineTotal,
-          kdv: existing.kdv + lineKdv,
-          birimFiyat: priceToUse,
+          const lineTotal = entry.seferSayisi * priceToUse;
+          const lineKdv = lineTotal * (entry.kdvOraniSnapshot / 100);
+
+          routeTotals.set(entry.routeId, {
+            sefer: existing.sefer + entry.seferSayisi,
+            tutar: existing.tutar + lineTotal,
+            kdv: existing.kdv + lineKdv,
+            birimFiyat: priceToUse,
+          });
+        });
+
+        routeTotals.forEach((totals, routeId) => {
+          const route = ts.entries.find((e) => e.routeId === routeId)?.route;
+          if (!route) return;
+
+          const displayPrice = resolveRouteDisplayPrice(route, useFactoryPricing);
+
+          summaryRows.push([
+            ts.vehicle.plaka,
+            ts.project.ad,
+            route.ad,
+            route.km?.toString() || "-",
+            totals.sefer.toString(),
+            formatCurrency(displayPrice),
+            formatCurrency(totals.tutar),
+            formatCurrency(totals.kdv),
+          ]);
+
+          puantajTotal += totals.tutar;
+          puantajKdv += totals.kdv;
         });
       });
 
-      // Add summary rows for each route
-      routeTotals.forEach((totals, routeId) => {
-        const route = ts.entries.find((e) => e.routeId === routeId)?.route;
-        if (!route) return;
-
-        const displayPrice = resolveRouteDisplayPrice(route, useFactoryPricing);
-
+      // Fabrika: puantajı açılmamış araçları listele
+      for (const pv of unsheetedProjectVehicles) {
         summaryRows.push([
-          ts.vehicle.plaka,
-          ts.project.ad,
-          route.ad,
-          route.km?.toString() || "-",
-          totals.sefer.toString(),
-          formatCurrency(displayPrice),
-          formatCurrency(totals.tutar),
-          formatCurrency(totals.kdv),
+          pv.vehicle.plaka,
+          pv.project.ad,
+          "Puantaj girilmemiş",
+          "-",
+          "0",
+          formatCurrency(0),
+          formatCurrency(0),
+          formatCurrency(0),
         ]);
+      }
+      if (isVehicleReport && vehicleReportPlaka && timesheets.length === 0) {
+        summaryRows.push([
+          vehicleReportPlaka,
+          "-",
+          "Puantaj girilmemiş",
+          "-",
+          "0",
+          formatCurrency(0),
+          formatCurrency(0),
+          formatCurrency(0),
+        ]);
+      }
 
-        puantajTotal += totals.tutar;
-        puantajKdv += totals.kdv;
+      // Ek iş (bu modelde ek işte KDV yok)
+      let extraWorkTotal = 0;
+      const extraWorkRows: TableCell[][] = extraWorks.map((ew) => {
+        const priceToUse = resolveExtraWorkPrice(ew, useFactoryPricing);
+
+        extraWorkTotal += priceToUse;
+        return [
+          formatDate(new Date(ew.tarih)),
+          ew.project.ad,
+          ew.vehicle.plaka,
+          ew.aciklama,
+          formatCurrency(priceToUse),
+        ];
       });
-    });
 
-    // Fabrika: puantajı açılmamış araçları listele
+      const grandTotal = puantajTotal + extraWorkTotal;
+      const grandKdv = puantajKdv;
+      const grandAraToplam = grandTotal + grandKdv;
+      const grandTevkifat = grandKdv * 0.5;
+      const grandFatura = grandAraToplam - grandTevkifat;
+
+      return {
+        useFactoryPricing,
+        etiket: useFactoryPricing ? "Fabrika Fiyatları" : "Tedarikçi Fiyatları",
+        summaryRows,
+        extraWorkRows,
+        puantajTotal,
+        extraWorkTotal,
+        grandTotal,
+        grandKdv,
+        grandAraToplam,
+        grandTevkifat,
+        grandFatura,
+      };
+    };
+
+    // Fabrika: puantajı açılmamış araçlar (fiyattan bağımsız)
+    let unsheetedProjectVehicles: Prisma.ProjectVehicleGetPayload<{ include: { vehicle: true; project: true } }>[] = [];
     if (isFactoryReport && factoryProjectIds.length > 0) {
       const projectVehicles = await prisma.projectVehicle.findMany({
         where: { projectId: { in: factoryProjectIds } },
@@ -381,55 +454,13 @@ export async function GET(req: NextRequest) {
       const timesheetKeys = new Set(
         timesheets.map((ts) => `${ts.projectId}-${ts.vehicleId}`)
       );
-      for (const pv of projectVehicles) {
-        if (!timesheetKeys.has(`${pv.projectId}-${pv.vehicleId}`)) {
-          summaryRows.push([
-            pv.vehicle.plaka,
-            pv.project.ad,
-            "Puantaj girilmemiş",
-            "-",
-            "0",
-            formatCurrency(0),
-            formatCurrency(0),
-            formatCurrency(0),
-          ]);
-        }
-      }
-    }
-    if (isVehicleReport && vehicleReportPlaka && timesheets.length === 0) {
-      summaryRows.push([
-        vehicleReportPlaka,
-        "-",
-        "Puantaj girilmemiş",
-        "-",
-        "0",
-        formatCurrency(0),
-        formatCurrency(0),
-        formatCurrency(0),
-      ]);
+      unsheetedProjectVehicles = projectVehicles.filter(
+        (pv) => !timesheetKeys.has(`${pv.projectId}-${pv.vehicleId}`)
+      );
     }
 
-    // Calculate extra work totals (no KDV for extra work by default)
-    let extraWorkTotal = 0;
-    const extraWorkRows: TableCell[][] = extraWorks.map((ew) => {
-      const priceToUse = resolveExtraWorkPrice(ew, useFactoryPricing);
-      
-      extraWorkTotal += priceToUse;
-      return [
-        formatDate(new Date(ew.tarih)),
-        ew.project.ad,
-        ew.vehicle.plaka,
-        ew.aciklama,
-        formatCurrency(priceToUse),
-      ];
-    });
-
-    // Grand totals (including extra work)
-    const grandTotal = puantajTotal + extraWorkTotal;
-    const grandKdv = puantajKdv; // Extra work doesn't have KDV in this model
-    const grandAraToplam = grandTotal + grandKdv;
-    const grandTevkifat = grandKdv * 0.5;
-    const grandFatura = grandAraToplam - grandTevkifat;
+    const sections = pricingModes.map(computeSection);
+    const isDualPricing = sections.length > 1;
 
     // Generate report number
     let reportNo: string;
@@ -476,6 +507,34 @@ export async function GET(req: NextRequest) {
         ? "vehicle"
         : "supplier";
 
+    const toPreviewSection = (sec: (typeof sections)[number]) => ({
+      etiket: sec.etiket,
+      summaryRows: sec.summaryRows.map((row) => ({
+        plaka: row[0],
+        proje: row[1],
+        guzergah: row[2],
+        km: row[3],
+        sefer: row[4],
+        birimFiyat: row[5],
+        toplam: row[6],
+        kdv: row[7],
+      })),
+      extraWorkRows: sec.extraWorkRows.map((row) => ({
+        tarih: row[0],
+        proje: row[1],
+        plaka: row[2],
+        aciklama: row[3],
+        tutar: row[4],
+      })),
+      puantajTotal: sec.puantajTotal,
+      extraWorkTotal: sec.extraWorkTotal,
+      grandTotal: sec.grandTotal,
+      grandKdv: sec.grandKdv,
+      grandAraToplam: sec.grandAraToplam,
+      grandTevkifat: sec.grandTevkifat,
+      grandFatura: sec.grandFatura,
+    });
+
     // Önizleme isteği: JSON döndür, PDF oluşturma
     const preview = searchParams.get("preview") === "1";
     if (preview) {
@@ -491,30 +550,10 @@ export async function GET(req: NextRequest) {
         },
         isProjectReport: isFactoryReport,
         filteredVehiclePlaka: isVehicleReport ? vehicleReportPlaka : null,
-        summaryRows: summaryRows.map((row) => ({
-          plaka: row[0],
-          proje: row[1],
-          guzergah: row[2],
-          km: row[3],
-          sefer: row[4],
-          birimFiyat: row[5],
-          toplam: row[6],
-          kdv: row[7],
-        })),
-        extraWorkRows: extraWorkRows.map((row) => ({
-          tarih: row[0],
-          proje: row[1],
-          plaka: row[2],
-          aciklama: row[3],
-          tutar: row[4],
-        })),
-        puantajTotal,
-        extraWorkTotal,
-        grandTotal,
-        grandKdv,
-        grandAraToplam,
-        grandTevkifat,
-        grandFatura,
+        fiyatTipi: isVehicleReport ? vehicleFiyatTipi : null,
+        // İlk bölüm üst seviyede de verilir (tek fiyatlı raporlar için)
+        ...toPreviewSection(sections[0]),
+        sections: sections.map(toPreviewSection),
       });
     }
 
@@ -522,7 +561,13 @@ export async function GET(req: NextRequest) {
       reportKind === "factory"
         ? "Fabrika Fiyatları"
         : reportKind === "vehicle"
-          ? "Araç Bazlı · Tedarikçi Birim Fiyatları"
+          ? `Araç Bazlı · ${
+              vehicleFiyatTipi === "ikisi"
+                ? "Tedarikçi ve Fabrika Fiyatları"
+                : vehicleFiyatTipi === "fabrika"
+                  ? "Fabrika Fiyatları"
+                  : "Tedarikçi Birim Fiyatları"
+            }`
           : "Tedarikçi Fiyatları";
 
     const pdfSagBaslik =
@@ -623,152 +668,197 @@ export async function GET(req: NextRequest) {
           },
         ],
       } as Content,
+    ];
 
-      // Summary Table (Puantaj)
-      {
+    sections.forEach((sec, sectionIndex) => {
+      if (isDualPricing) {
+        pdfContent.push({
+          text: sec.etiket.toLocaleUpperCase("tr-TR"),
+          style: "header",
+          fontSize: 14,
+          color: sec.useFactoryPricing ? "#d97706" : "#0369a1",
+          margin: [0, sectionIndex === 0 ? 20 : 0, 0, 0],
+          ...(sectionIndex > 0 ? { pageBreak: "before" as const } : {}),
+        } as Content);
+      }
+      pdfContent.push({
         text: "PUANTAJ ÖZETİ",
         style: "sectionHeader",
         margin: [0, 20, 0, 10],
-      },
-    ];
-
-    // Add summary table or "no data" message
-    if (summaryRows.length > 0) {
-      pdfContent.push({
-        table: {
-          headerRows: 1,
-          widths: ["auto", "*", "*", "auto", "auto", "auto", "auto", "auto"],
-          body: [
-            [
-              { text: "Plaka", style: "tableHeader" },
-              { text: "Proje", style: "tableHeader" },
-              { text: "Güzergah", style: "tableHeader" },
-              { text: "KM", style: "tableHeader" },
-              { text: "Sefer", style: "tableHeader" },
-              { text: "Birim Fiyat", style: "tableHeader" },
-              { text: "Toplam", style: "tableHeader" },
-              { text: "KDV", style: "tableHeader" },
-            ],
-            ...summaryRows,
-          ],
-        },
-        layout: "lightHorizontalLines",
       } as Content);
 
-      // Puantaj subtotal
+      // Add summary table or "no data" message
+      if (sec.summaryRows.length > 0) {
+        pdfContent.push({
+          table: {
+            headerRows: 1,
+            widths: ["auto", "*", "*", "auto", "auto", "auto", "auto", "auto"],
+            body: [
+              [
+                { text: "Plaka", style: "tableHeader" },
+                { text: "Proje", style: "tableHeader" },
+                { text: "Güzergah", style: "tableHeader" },
+                { text: "KM", style: "tableHeader" },
+                { text: "Sefer", style: "tableHeader" },
+                { text: "Birim Fiyat", style: "tableHeader" },
+                { text: "Toplam", style: "tableHeader" },
+                { text: "KDV", style: "tableHeader" },
+              ],
+              ...sec.summaryRows,
+            ],
+          },
+          layout: "lightHorizontalLines",
+        } as Content);
+
+        // Puantaj subtotal
+        pdfContent.push({
+          margin: [0, 10, 0, 0],
+          table: {
+            widths: ["*", "auto"],
+            body: [
+              [
+                { text: "Puantaj Toplam:", alignment: "right", bold: true },
+                { text: formatCurrency(sec.puantajTotal), alignment: "right", bold: true },
+              ],
+            ],
+          },
+          layout: "noBorders",
+        } as Content);
+      } else {
+        pdfContent.push({
+          text: "Bu dönem için puantaj kaydı bulunmamaktadır.",
+          italics: true,
+          margin: [0, 10, 0, 10],
+        } as Content);
+      }
+
+      // Extra Work Section
       pdfContent.push({
-        margin: [0, 10, 0, 0],
+        text: "EK İŞ / MESAİ",
+        style: "sectionHeader",
+        margin: [0, 20, 0, 10],
+      } as Content);
+
+      if (sec.extraWorkRows.length > 0) {
+        pdfContent.push({
+          table: {
+            headerRows: 1,
+            widths: ["auto", "*", "auto", "*", "auto"],
+            body: [
+              [
+                { text: "Tarih", style: "tableHeader" },
+                { text: "Proje", style: "tableHeader" },
+                { text: "Plaka", style: "tableHeader" },
+                { text: "Açıklama", style: "tableHeader" },
+                { text: "Tutar", style: "tableHeader" },
+              ],
+              ...sec.extraWorkRows,
+            ],
+          },
+          layout: "lightHorizontalLines",
+        } as Content);
+
+        // Extra work subtotal
+        pdfContent.push({
+          margin: [0, 10, 0, 0],
+          table: {
+            widths: ["*", "auto"],
+            body: [
+              [
+                { text: "Ek İş Toplam:", alignment: "right", bold: true },
+                { text: formatCurrency(sec.extraWorkTotal), alignment: "right", bold: true },
+              ],
+            ],
+          },
+          layout: "noBorders",
+        } as Content);
+      } else {
+        pdfContent.push({
+          text: "Bu dönem için ek iş kaydı bulunmamaktadır.",
+          italics: true,
+          margin: [0, 10, 0, 10],
+        } as Content);
+      }
+
+      // Grand Totals
+      pdfContent.push({
+        text: "GENEL HESAPLAMA",
+        style: "sectionHeader",
+        margin: [0, 30, 0, 10],
+      } as Content);
+
+      pdfContent.push({
+        margin: [0, 0, 0, 0],
         table: {
           widths: ["*", "auto"],
           body: [
             [
-              { text: "Puantaj Toplam:", alignment: "right", bold: true },
-              { text: formatCurrency(puantajTotal), alignment: "right", bold: true },
+              { text: "Puantaj Toplam", alignment: "right" },
+              { text: formatCurrency(sec.puantajTotal), alignment: "right" },
+            ],
+            [
+              { text: "Ek İş Toplam", alignment: "right" },
+              { text: formatCurrency(sec.extraWorkTotal), alignment: "right" },
+            ],
+            [
+              { text: "Toplam (Net)", alignment: "right", bold: true },
+              { text: formatCurrency(sec.grandTotal), alignment: "right", bold: true },
+            ],
+            [
+              { text: "KDV (%20)", alignment: "right" },
+              { text: formatCurrency(sec.grandKdv), alignment: "right" },
+            ],
+            [
+              { text: "Ara Toplam", alignment: "right" },
+              { text: formatCurrency(sec.grandAraToplam), alignment: "right" },
+            ],
+            [
+              { text: "Tevkifat (5/10)", alignment: "right" },
+              { text: `-${formatCurrency(sec.grandTevkifat)}`, alignment: "right", color: "red" },
+            ],
+            [
+              { text: "FATURA TUTARI", alignment: "right", bold: true, fontSize: 12 },
+              { text: formatCurrency(sec.grandFatura), alignment: "right", bold: true, fontSize: 14 },
             ],
           ],
         },
         layout: "noBorders",
       } as Content);
-    } else {
+    });
+
+    // İki fiyatlı araç raporu: karşılaştırma
+    if (isDualPricing) {
+      const [ted, fab] = sections;
       pdfContent.push({
-        text: "Bu dönem için puantaj kaydı bulunmamaktadır.",
-        italics: true,
-        margin: [0, 10, 0, 10],
+        text: "KARŞILAŞTIRMA",
+        style: "sectionHeader",
+        margin: [0, 30, 0, 10],
       } as Content);
-    }
-
-    // Extra Work Section
-    pdfContent.push({
-      text: "EK İŞ / MESAİ",
-      style: "sectionHeader",
-      margin: [0, 20, 0, 10],
-    } as Content);
-
-    if (extraWorkRows.length > 0) {
       pdfContent.push({
         table: {
           headerRows: 1,
-          widths: ["auto", "*", "auto", "*", "auto"],
+          widths: ["*", "auto", "auto", "auto"],
           body: [
             [
-              { text: "Tarih", style: "tableHeader" },
-              { text: "Proje", style: "tableHeader" },
-              { text: "Plaka", style: "tableHeader" },
-              { text: "Açıklama", style: "tableHeader" },
-              { text: "Tutar", style: "tableHeader" },
+              { text: "", style: "tableHeader" },
+              { text: "Tedarikçi", style: "tableHeader", alignment: "right" },
+              { text: "Fabrika", style: "tableHeader", alignment: "right" },
+              { text: "Fark", style: "tableHeader", alignment: "right" },
             ],
-            ...extraWorkRows,
+            ...([
+              ["Toplam (Net)", ted.grandTotal, fab.grandTotal],
+              ["Fatura Tutarı", ted.grandFatura, fab.grandFatura],
+            ] as const).map(([label, t, f]) => [
+              { text: label, bold: true },
+              { text: formatCurrency(t), alignment: "right" },
+              { text: formatCurrency(f), alignment: "right" },
+              { text: formatCurrency(f - t), alignment: "right", bold: true, color: f - t < 0 ? "red" : "#15803d" },
+            ]),
           ],
         },
         layout: "lightHorizontalLines",
       } as Content);
-
-      // Extra work subtotal
-      pdfContent.push({
-        margin: [0, 10, 0, 0],
-        table: {
-          widths: ["*", "auto"],
-          body: [
-            [
-              { text: "Ek İş Toplam:", alignment: "right", bold: true },
-              { text: formatCurrency(extraWorkTotal), alignment: "right", bold: true },
-            ],
-          ],
-        },
-        layout: "noBorders",
-      } as Content);
-    } else {
-      pdfContent.push({
-        text: "Bu dönem için ek iş kaydı bulunmamaktadır.",
-        italics: true,
-        margin: [0, 10, 0, 10],
-      } as Content);
     }
-
-    // Grand Totals
-    pdfContent.push({
-      text: "GENEL HESAPLAMA",
-      style: "sectionHeader",
-      margin: [0, 30, 0, 10],
-    } as Content);
-
-    pdfContent.push({
-      margin: [0, 0, 0, 0],
-      table: {
-        widths: ["*", "auto"],
-        body: [
-          [
-            { text: "Puantaj Toplam", alignment: "right" },
-            { text: formatCurrency(puantajTotal), alignment: "right" },
-          ],
-          [
-            { text: "Ek İş Toplam", alignment: "right" },
-            { text: formatCurrency(extraWorkTotal), alignment: "right" },
-          ],
-          [
-            { text: "Toplam (Net)", alignment: "right", bold: true },
-            { text: formatCurrency(grandTotal), alignment: "right", bold: true },
-          ],
-          [
-            { text: "KDV (%20)", alignment: "right" },
-            { text: formatCurrency(grandKdv), alignment: "right" },
-          ],
-          [
-            { text: "Ara Toplam", alignment: "right" },
-            { text: formatCurrency(grandAraToplam), alignment: "right" },
-          ],
-          [
-            { text: "Tevkifat (5/10)", alignment: "right" },
-            { text: `-${formatCurrency(grandTevkifat)}`, alignment: "right", color: "red" },
-          ],
-          [
-            { text: "FATURA TUTARI", alignment: "right", bold: true, fontSize: 12 },
-            { text: formatCurrency(grandFatura), alignment: "right", bold: true, fontSize: 14 },
-          ],
-        ],
-      },
-      layout: "noBorders",
-    } as Content);
 
     // Build PDF document
     const docDefinition: TDocumentDefinitions = {

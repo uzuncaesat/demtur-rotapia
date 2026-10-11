@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Fragment, useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -69,6 +69,20 @@ const currentYear = new Date().getFullYear();
 const currentMonth = new Date().getMonth() + 1;
 
 type ReportType = "supplier" | "factory" | "vehicle";
+type FiyatTipi = "tedarikci" | "fabrika" | "ikisi";
+
+interface PreviewSection {
+  etiket: string;
+  summaryRows: Array<{ plaka: string; proje: string; guzergah: string; km: string; sefer: string; birimFiyat: string; toplam: string; kdv: string }>;
+  extraWorkRows: Array<{ tarih: string; proje: string; plaka: string; aciklama: string; tutar: string }>;
+  puantajTotal: number;
+  extraWorkTotal: number;
+  grandTotal: number;
+  grandKdv: number;
+  grandAraToplam: number;
+  grandTevkifat: number;
+  grandFatura: number;
+}
 
 interface VehicleOption {
   id: string;
@@ -107,9 +121,10 @@ export default function ReportsPage() {
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [selectedMonth, setSelectedMonth] = useState<number>(currentMonth);
   const [reportType, setReportType] = useState<ReportType>("supplier");
+  const [fiyatTipi, setFiyatTipi] = useState<FiyatTipi>("tedarikci");
   const [isGenerating, setIsGenerating] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewData, setPreviewData] = useState<{
+  const [previewData, setPreviewData] = useState<(PreviewSection & {
     reportNo: string;
     reportTitle: string;
     reportKind?: "supplier" | "factory" | "vehicle";
@@ -117,16 +132,8 @@ export default function ReportsPage() {
     supplier: { firmaAdi: string; vergiNo: string | null; vergiDairesi: string | null };
     isProjectReport?: boolean;
     filteredVehiclePlaka?: string | null;
-    summaryRows: Array<{ plaka: string; proje: string; guzergah: string; km: string; sefer: string; birimFiyat: string; toplam: string; kdv: string }>;
-    extraWorkRows: Array<{ tarih: string; proje: string; plaka: string; aciklama: string; tutar: string }>;
-    puantajTotal: number;
-    extraWorkTotal: number;
-    grandTotal: number;
-    grandKdv: number;
-    grandAraToplam: number;
-    grandTevkifat: number;
-    grandFatura: number;
-  } | null>(null);
+    sections?: PreviewSection[];
+  }) | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
 
   useEffect(() => {
@@ -225,6 +232,7 @@ export default function ReportsPage() {
       } else if (reportType === "vehicle") {
         params.set("vehicleId", selectedVehicleReportId);
         params.set("projectIds", selectedVehicleProjectIds.join(","));
+        params.set("fiyatTipi", fiyatTipi);
       } else {
         params.set("supplierId", selectedSupplierId);
       }
@@ -282,6 +290,7 @@ export default function ReportsPage() {
       } else if (reportType === "vehicle") {
         params.set("vehicleId", selectedVehicleReportId);
         params.set("projectIds", selectedVehicleProjectIds.join(","));
+        params.set("fiyatTipi", fiyatTipi);
       } else {
         params.set("supplierId", selectedSupplierId);
       }
@@ -309,7 +318,7 @@ export default function ReportsPage() {
         reportType === "factory"
           ? factorySuffix
           : reportType === "vehicle"
-            ? (vehiclesForReport?.find((v) => v.id === selectedVehicleReportId)?.plaka ?? "")
+            ? `${vehiclesForReport?.find((v) => v.id === selectedVehicleReportId)?.plaka ?? ""}-${fiyatTipi}`
             : (suppliers?.find((s) => s.id === selectedSupplierId)?.firmaAdi ?? "");
       a.download = `${prefix}-${suffix}-${selectedYear}-${String(selectedMonth).padStart(2, "0")}.pdf`.replace(/[^a-zA-Z0-9.-]/g, "_");
       document.body.appendChild(a);
@@ -432,10 +441,38 @@ export default function ReportsPage() {
                 )}
                 {reportType === "vehicle" && (
                   <p className="text-xs text-muted-foreground">
-                    Araç: Seçilen plaka ve projeler; puantaj ve ek işler tedarikçi birim fiyatlarıyla özetlenir.
+                    Araç: Seçilen plaka ve projeler; puantaj ve ek işler seçilen fiyatla özetlenir.
                   </p>
                 )}
               </div>
+
+              {reportType === "vehicle" && (
+                <div className="space-y-2">
+                  <Label>Fiyat</Label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {([
+                      { value: "tedarikci", label: "Tedarikçi" },
+                      { value: "fabrika", label: "Fabrika" },
+                      { value: "ikisi", label: "İkisi" },
+                    ] as const).map((opt) => (
+                      <Button
+                        key={opt.value}
+                        type="button"
+                        size="sm"
+                        variant={fiyatTipi === opt.value ? "default" : "outline"}
+                        onClick={() => setFiyatTipi(opt.value)}
+                      >
+                        {opt.label}
+                      </Button>
+                    ))}
+                  </div>
+                  {fiyatTipi === "ikisi" && (
+                    <p className="text-xs text-muted-foreground">
+                      PDF&apos;te tedarikçi ve fabrika fiyatlı iki bölüm ile aradaki farkı gösteren karşılaştırma yer alır.
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="space-y-2">
                 {reportType === "supplier" ? (
@@ -727,95 +764,132 @@ export default function ReportsPage() {
                 </div>
               </div>
 
-              <div>
-                <h4 className="mb-2 text-sm font-medium text-foreground">Puantaj Özeti</h4>
-                {previewData.summaryRows.length > 0 ? (
-                  <div className="overflow-x-auto rounded-md border border-border">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Plaka</TableHead>
-                          <TableHead>Proje</TableHead>
-                          <TableHead>Güzergah</TableHead>
-                          <TableHead>KM</TableHead>
-                          <TableHead>Sefer</TableHead>
-                          <TableHead>Birim Fiyat</TableHead>
-                          <TableHead>Toplam</TableHead>
-                          <TableHead>KDV</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {previewData.summaryRows.map((row, i) => (
-                          <TableRow key={i}>
-                            <TableCell>{row.plaka}</TableCell>
-                            <TableCell>{row.proje}</TableCell>
-                            <TableCell>{row.guzergah}</TableCell>
-                            <TableCell>{row.km}</TableCell>
-                            <TableCell>{row.sefer}</TableCell>
-                            <TableCell>{row.birimFiyat}</TableCell>
-                            <TableCell>{row.toplam}</TableCell>
-                            <TableCell>{row.kdv}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+              {(previewData.sections ?? [previewData]).map((sec, sectionIndex, all) => (
+                <div key={sectionIndex} className="space-y-6">
+                  {all.length > 1 && (
+                    <h3 className="border-b border-border pb-2 text-base font-semibold text-foreground">
+                      {sec.etiket}
+                    </h3>
+                  )}
+                  <div>
+                    <h4 className="mb-2 text-sm font-medium text-foreground">Puantaj Özeti</h4>
+                    {sec.summaryRows.length > 0 ? (
+                      <div className="overflow-x-auto rounded-md border border-border">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Plaka</TableHead>
+                              <TableHead>Proje</TableHead>
+                              <TableHead>Güzergah</TableHead>
+                              <TableHead>KM</TableHead>
+                              <TableHead>Sefer</TableHead>
+                              <TableHead>Birim Fiyat</TableHead>
+                              <TableHead>Toplam</TableHead>
+                              <TableHead>KDV</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {sec.summaryRows.map((row, i) => (
+                              <TableRow key={i}>
+                                <TableCell>{row.plaka}</TableCell>
+                                <TableCell>{row.proje}</TableCell>
+                                <TableCell>{row.guzergah}</TableCell>
+                                <TableCell>{row.km}</TableCell>
+                                <TableCell>{row.sefer}</TableCell>
+                                <TableCell>{row.birimFiyat}</TableCell>
+                                <TableCell>{row.toplam}</TableCell>
+                                <TableCell>{row.kdv}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Bu dönem için puantaj kaydı yok.</p>
+                    )}
+                    {sec.summaryRows.length > 0 && (
+                      <p className="mt-2 text-right text-sm">
+                        <span className="text-muted-foreground">Puantaj Toplam: </span>
+                        <span className="font-medium text-foreground">{formatCurrency(sec.puantajTotal)}</span>
+                      </p>
+                    )}
                   </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground">Bu dönem için puantaj kaydı yok.</p>
-                )}
-                {previewData.summaryRows.length > 0 && (
-                  <p className="mt-2 text-right text-sm">
-                    <span className="text-muted-foreground">Puantaj Toplam: </span>
-                    <span className="font-medium text-foreground">{formatCurrency(previewData.puantajTotal)}</span>
-                  </p>
-                )}
-              </div>
 
-              <div>
-                <h4 className="mb-2 text-sm font-medium text-foreground">Ek İş / Mesai</h4>
-                {previewData.extraWorkRows.length > 0 ? (
-                  <div className="overflow-x-auto rounded-md border border-border">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Tarih</TableHead>
-                          <TableHead>Proje</TableHead>
-                          <TableHead>Plaka</TableHead>
-                          <TableHead>Açıklama</TableHead>
-                          <TableHead>Tutar</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {previewData.extraWorkRows.map((row, i) => (
-                          <TableRow key={i}>
-                            <TableCell>{row.tarih}</TableCell>
-                            <TableCell>{row.proje}</TableCell>
-                            <TableCell>{row.plaka}</TableCell>
-                            <TableCell>{row.aciklama}</TableCell>
-                            <TableCell>{row.tutar}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                  <div>
+                    <h4 className="mb-2 text-sm font-medium text-foreground">Ek İş / Mesai</h4>
+                    {sec.extraWorkRows.length > 0 ? (
+                      <div className="overflow-x-auto rounded-md border border-border">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Tarih</TableHead>
+                              <TableHead>Proje</TableHead>
+                              <TableHead>Plaka</TableHead>
+                              <TableHead>Açıklama</TableHead>
+                              <TableHead>Tutar</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {sec.extraWorkRows.map((row, i) => (
+                              <TableRow key={i}>
+                                <TableCell>{row.tarih}</TableCell>
+                                <TableCell>{row.proje}</TableCell>
+                                <TableCell>{row.plaka}</TableCell>
+                                <TableCell>{row.aciklama}</TableCell>
+                                <TableCell>{row.tutar}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Bu dönem için ek iş kaydı yok.</p>
+                    )}
                   </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground">Bu dönem için ek iş kaydı yok.</p>
-                )}
-              </div>
 
-              <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm">
-                <div className="space-y-1.5">
-                  <p className="flex justify-between"><span className="text-muted-foreground">Toplam (Net)</span><span className="font-medium text-foreground">{formatCurrency(previewData.grandTotal)}</span></p>
-                  <p className="flex justify-between"><span className="text-muted-foreground">KDV (%20)</span><span className="font-medium text-foreground">{formatCurrency(previewData.grandKdv)}</span></p>
-                  <p className="flex justify-between"><span className="text-muted-foreground">Ara Toplam</span><span className="font-medium text-foreground">{formatCurrency(previewData.grandAraToplam)}</span></p>
-                  <p className="flex justify-between"><span className="text-muted-foreground">Tevkifat (5/10)</span><span className="font-medium text-destructive">-{formatCurrency(previewData.grandTevkifat)}</span></p>
+                  <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm">
+                    <div className="space-y-1.5">
+                      <p className="flex justify-between"><span className="text-muted-foreground">Toplam (Net)</span><span className="font-medium text-foreground">{formatCurrency(sec.grandTotal)}</span></p>
+                      <p className="flex justify-between"><span className="text-muted-foreground">KDV (%20)</span><span className="font-medium text-foreground">{formatCurrency(sec.grandKdv)}</span></p>
+                      <p className="flex justify-between"><span className="text-muted-foreground">Ara Toplam</span><span className="font-medium text-foreground">{formatCurrency(sec.grandAraToplam)}</span></p>
+                      <p className="flex justify-between"><span className="text-muted-foreground">Tevkifat (5/10)</span><span className="font-medium text-destructive">-{formatCurrency(sec.grandTevkifat)}</span></p>
+                    </div>
+                    <Separator className="my-3" />
+                    <p className="flex items-baseline justify-between">
+                      <span className="text-sm font-medium text-foreground">Fatura Tutarı</span>
+                      <span className="text-lg font-semibold text-primary">{formatCurrency(sec.grandFatura)}</span>
+                    </p>
+                  </div>
                 </div>
-                <Separator className="my-3" />
-                <p className="flex items-baseline justify-between">
-                  <span className="text-sm font-medium text-foreground">Fatura Tutarı</span>
-                  <span className="text-lg font-semibold text-primary">{formatCurrency(previewData.grandFatura)}</span>
-                </p>
-              </div>
+              ))}
+
+              {previewData.sections && previewData.sections.length > 1 && (() => {
+                const [ted, fab] = previewData.sections;
+                return (
+                  <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm">
+                    <h4 className="mb-2 text-sm font-medium text-foreground">Karşılaştırma</h4>
+                    <div className="grid grid-cols-4 gap-2 text-right">
+                      <span />
+                      <span className="text-muted-foreground">Tedarikçi</span>
+                      <span className="text-muted-foreground">Fabrika</span>
+                      <span className="text-muted-foreground">Fark</span>
+                      {([
+                        ["Toplam (Net)", ted.grandTotal, fab.grandTotal],
+                        ["Fatura Tutarı", ted.grandFatura, fab.grandFatura],
+                      ] as const).map(([label, t, f]) => (
+                        <Fragment key={label}>
+                          <span className="text-left text-muted-foreground">{label}</span>
+                          <span>{formatCurrency(t)}</span>
+                          <span>{formatCurrency(f)}</span>
+                          <span className={f - t < 0 ? "font-medium text-destructive" : "font-medium text-emerald-400"}>
+                            {formatCurrency(f - t)}
+                          </span>
+                        </Fragment>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           ) : (
             <div className="py-8 text-center text-sm text-muted-foreground">Önizleme yüklenemedi.</div>
