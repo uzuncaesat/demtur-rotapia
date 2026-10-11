@@ -11,6 +11,7 @@ import {
   UserCog,
   FolderKanban,
   ClipboardList,
+  FileSpreadsheet,
   FileText,
   LayoutDashboard,
   KeyRound,
@@ -58,6 +59,7 @@ const menuItems: MenuItem[] = [
   { href: "/sms", label: "SMS", icon: MessageSquare, hidden: !SMS_ENABLED },
   { href: "/raporlar", label: "Raporlar", icon: FileText },
   { href: "/kar-analizi", label: "Kâr Analizi", icon: TrendingUp, adminOnly: true },
+  { href: "/toplu-aktarma", label: "Toplu Aktarma", icon: FileSpreadsheet, adminOnly: true },
   { href: "/kullanicilar", label: "Kullanıcılar", icon: UserCog, adminOnly: true },
   { href: "/islem-gecmisi", label: "İşlem Geçmişi", icon: History, adminOnly: true },
 ];
