@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   ArrowRight,
   Check,
@@ -635,34 +635,20 @@ export default function DashboardPage() {
         />
       </div>
 
-      <AnimatePresence mode="wait">
-        {tab === "finance" && data?.finance ? (
-          <motion.div
-            key="finance"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.25 }}
-          >
+      {/* Sekme geçişi: yalnızca CSS giriş animasyonu (AnimatePresence çıkışı takılabiliyordu) */}
+      {tab === "finance" && data?.finance ? (
+          <div key="finance" className="animate-fade-in-up">
             <FinancePanel finance={data.finance} period={period} />
-          </motion.div>
+          </div>
         ) : (
-          <motion.div
-            key="ops"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.25 }}
-            className="space-y-4"
-          >
+          <div key="ops" className="animate-fade-in-up space-y-4">
             <div className="grid gap-4 lg:grid-cols-3">
               <TrendCard data={data?.trend} loading={isLoading} days={days} onDaysChange={setDays} />
               <ProjectShareCard rows={data?.projectShare} loading={isLoading} />
             </div>
             <TimesheetsCard rows={data?.timesheets} loading={isLoading} period={period} />
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
 
       {!isLoading && !data ? (
         <Glass className="p-6 text-sm text-white/60">

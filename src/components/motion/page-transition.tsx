@@ -1,23 +1,21 @@
 "use client";
 
-import { motion, AnimatePresence } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { ReactNode } from "react";
 
+/**
+ * Sayfa giriş animasyonu (saf CSS, yalnızca giriş).
+ * Önceden framer-motion AnimatePresence mode="wait" kullanılıyordu; çıkış animasyonu
+ * bazen tamamlanmadığı için yeni sayfa opacity 0'da takılı kalıyordu (menüden tıklayınca
+ * sayfa açılmıyor, yenileyince açılıyor). CSS animasyonu bitince eleman normal (görünür)
+ * haline döner; animasyon hiç çalışmasa bile içerik görünür kalır.
+ */
 export function PageTransition({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={pathname}
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -4 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
+    <div key={pathname} className="animate-fade-in-up motion-reduce:animate-none">
+      {children}
+    </div>
   );
 }
