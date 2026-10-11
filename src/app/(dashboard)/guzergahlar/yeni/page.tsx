@@ -123,7 +123,7 @@ function NewRouteForm() {
               <Label>Proje *</Label>
               <Select
                 value={watch("projectId")}
-                onValueChange={(value) => setValue("projectId", value)}
+                onValueChange={(value) => value && setValue("projectId", value, { shouldValidate: true })}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Proje seçin" />

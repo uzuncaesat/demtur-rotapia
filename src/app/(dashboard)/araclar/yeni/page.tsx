@@ -169,7 +169,7 @@ export default function NewVehiclePage() {
                 <Label>Tedarikçi *</Label>
                 <Select
                   value={watch("supplierId") || ""}
-                  onValueChange={(value) => setValue("supplierId", value)}
+                  onValueChange={(value) => value && setValue("supplierId", value, { shouldValidate: true })}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Tedarikçi seçin" />
@@ -192,7 +192,7 @@ export default function NewVehiclePage() {
               <Label>Şoför (Opsiyonel)</Label>
               <Select
                 value={watch("driverId") || "__none__"}
-                onValueChange={(value) => setValue("driverId", value === "__none__" ? null : value)}
+                onValueChange={(value) => value && setValue("driverId", value === "__none__" ? null : value)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Şoför seçin (opsiyonel)" />

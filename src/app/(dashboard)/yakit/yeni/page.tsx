@@ -120,7 +120,7 @@ export default function NewFuelPage() {
                 <Label>Araç *</Label>
                 <Select
                   value={watch("vehicleId")}
-                  onValueChange={(v) => setValue("vehicleId", v)}
+                  onValueChange={(v) => v && setValue("vehicleId", v, { shouldValidate: true })}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Araç seçin" />

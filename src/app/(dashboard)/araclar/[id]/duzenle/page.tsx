@@ -159,7 +159,17 @@ export default function EditVehiclePage() {
           <CardTitle>Araç Bilgileri</CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form
+            onSubmit={handleSubmit(onSubmit, (errs) => {
+              const first = Object.values(errs)[0];
+              toast({
+                title: "Form eksik",
+                description: first?.message || "Lütfen işaretli alanları kontrol edin.",
+                variant: "destructive",
+              });
+            })}
+            className="space-y-4"
+          >
             <div className="space-y-2">
               <Label htmlFor="plaka">Plaka *</Label>
               <Input
@@ -215,7 +225,7 @@ export default function EditVehiclePage() {
                 <Label>Tedarikçi *</Label>
                 <Select
                   value={watch("supplierId") || ""}
-                  onValueChange={(value) => setValue("supplierId", value)}
+                  onValueChange={(value) => value && setValue("supplierId", value, { shouldValidate: true })}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Tedarikçi seçin" />
@@ -238,7 +248,7 @@ export default function EditVehiclePage() {
               <Label>Şoför (Opsiyonel)</Label>
               <Select
                 value={watch("driverId") || "__none__"}
-                onValueChange={(value) => setValue("driverId", value === "__none__" ? null : value)}
+                onValueChange={(value) => value && setValue("driverId", value === "__none__" ? null : value)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Şoför seçin (opsiyonel)" />

@@ -304,7 +304,7 @@ export default function ExtraWorkPage() {
                   <Label>Proje *</Label>
                   <Select
                     value={watch("projectId")}
-                    onValueChange={(value) => setValue("projectId", value)}
+                    onValueChange={(value) => value && setValue("projectId", value, { shouldValidate: true })}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Proje seçin" />
@@ -351,7 +351,7 @@ export default function ExtraWorkPage() {
                   <Label>Plaka *</Label>
                   <Select
                     value={watch("vehicleId")}
-                    onValueChange={(value) => setValue("vehicleId", value)}
+                    onValueChange={(value) => value && setValue("vehicleId", value, { shouldValidate: true })}
                     disabled={!selectedSupplierId}
                   >
                     <SelectTrigger>
