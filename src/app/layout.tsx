@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { Toaster } from "@/components/ui/toaster";
+import { EnvBadge } from "@/components/env-badge";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin", "latin-ext"],
@@ -26,6 +27,7 @@ export default function RootLayout({
         <Providers>
           {children}
           <Toaster />
+          <EnvBadge />
         </Providers>
       </body>
     </html>
