@@ -26,7 +26,11 @@ export async function POST(req: NextRequest) {
       select: { id: true, email: true, password: true },
     });
     if (!user) {
-      return NextResponse.json({ error: "Kullanıcı bulunamadı" }, { status: 404 });
+      // Oturum (JWT) silinmiş/yeniden oluşturulmuş bir hesaba ait
+      return NextResponse.json(
+        { error: "Oturumunuz geçersiz. Lütfen çıkış yapıp tekrar giriş yapın." },
+        { status: 401 }
+      );
     }
 
     if (!(await bcrypt.compare(data.mevcutSifre, user.password))) {
