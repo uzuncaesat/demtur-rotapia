@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { SMS_ENABLED } from "@/lib/features";
 
 // Müşteri başına ayrı kurulum: public kayıt yok, hesapları firma yöneticisi açar.
 
@@ -21,6 +22,13 @@ export async function middleware(req: NextRequest) {
 
   if (matchesPath(pathname, legacyRegistrationPaths)) {
     return NextResponse.redirect(new URL("/login", req.url));
+  }
+
+  // Kapalı modüller (taslak): sayfa → ana sayfa, API → 404
+  if (!SMS_ENABLED && matchesPath(pathname, ["/sms", "/api/sms"])) {
+    return pathname.startsWith("/api/")
+      ? NextResponse.json({ error: "Bu modül etkin değil" }, { status: 404 })
+      : NextResponse.redirect(new URL("/", req.url));
   }
 
   if (matchesPath(pathname, publicPaths)) {

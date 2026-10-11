@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { SMS_ENABLED } from "@/lib/features";
 import {
   Building2,
   Car,
@@ -40,6 +41,7 @@ interface MenuItem {
   label: string;
   icon: LucideIcon;
   adminOnly?: boolean;
+  hidden?: boolean;
 }
 
 const menuItems: MenuItem[] = [
@@ -52,7 +54,7 @@ const menuItems: MenuItem[] = [
   { href: "/ek-is", label: "Ek İş/Mesai", icon: Briefcase },
   { href: "/yakit", label: "Yakıt", icon: Fuel },
   { href: "/giderler", label: "Giderler", icon: Wrench },
-  { href: "/sms", label: "SMS", icon: MessageSquare },
+  { href: "/sms", label: "SMS", icon: MessageSquare, hidden: !SMS_ENABLED },
   { href: "/raporlar", label: "Raporlar", icon: FileText },
   { href: "/kar-analizi", label: "Kâr Analizi", icon: TrendingUp, adminOnly: true },
   { href: "/kullanicilar", label: "Kullanıcılar", icon: UserCog, adminOnly: true },
@@ -77,7 +79,9 @@ function roleLabel(role?: string | null) {
 function useMenu() {
   const pathname = usePathname();
   const { data: session } = useSession();
-  const items = menuItems.filter((item) => !item.adminOnly || session?.user?.role === "ADMIN");
+  const items = menuItems.filter(
+    (item) => !item.hidden && (!item.adminOnly || session?.user?.role === "ADMIN")
+  );
   const isActive = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(href));
   const initial =
     session?.user?.name?.charAt(0).toUpperCase() || session?.user?.email?.charAt(0).toUpperCase() || "A";
