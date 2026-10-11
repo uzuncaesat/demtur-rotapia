@@ -19,7 +19,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
-import { TrialBanner } from "@/components/subscription/trial-banner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn, formatCurrency } from "@/lib/utils";
 
@@ -554,7 +553,6 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <TrialBanner />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">

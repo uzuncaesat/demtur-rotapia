@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, User } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RotapiaLogo } from "@/components/brand/logo";
 
@@ -163,150 +163,24 @@ function LoginForm({ onSwitch, notice }: { onSwitch: () => void; notice: string 
   );
 }
 
-function SignupForm({
-  onSwitch,
-  registrationOpen,
-  onRegistered,
-}: {
-  onSwitch: () => void;
-  registrationOpen: boolean;
-  onRegistered: (message: string) => void;
-}) {
-  const [step, setStep] = useState<"form" | "verify">("form");
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleRegister = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-    const form = new FormData(e.currentTarget);
-    try {
-      const res = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: form.get("name"),
-          email: form.get("email"),
-          password: form.get("password"),
-        }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        setError(data?.error || "Kayıt işlemi başarısız oldu");
-      } else if (data?.requiresVerification) {
-        setEmail(data.email);
-        setStep("verify");
-      } else {
-        onRegistered("Kayıt başarılı. Giriş yapabilirsiniz.");
-      }
-    } catch {
-      setError("Bir hata oluştu");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleVerify = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-    const form = new FormData(e.currentTarget);
-    try {
-      const res = await fetch("/api/register/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, code: form.get("code") }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        setError(data?.error || "Doğrulama başarısız");
-      } else {
-        setStep("form");
-        onRegistered("E-postanız doğrulandı. Giriş yapabilirsiniz.");
-      }
-    } catch {
-      setError("Bir hata oluştu");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const footer = (
-    <p className="text-center text-xs text-white/60">
-      Zaten üye misiniz?{" "}
-      <button type="button" onClick={onSwitch} className="font-semibold text-white underline underline-offset-2">
-        Giriş Yap
-      </button>
-    </p>
-  );
-
-  if (!registrationOpen) {
-    return (
-      <div className="w-full max-w-[17rem] space-y-6">
-        <h1 className="text-[1.75rem] font-bold tracking-tight text-white">Hesap Oluştur</h1>
-        <Message kind="info">
-          Bu sistemde hesaplar yönetici tarafından oluşturulur. Erişim için sistem yöneticinize başvurun.
-        </Message>
-        <GlassButton type="button" onClick={onSwitch} className="w-full py-3">
-          Giriş ekranına dön
-        </GlassButton>
-        {footer}
-      </div>
-    );
-  }
-
-  if (step === "verify") {
-    return (
-      <form onSubmit={handleVerify} className="w-full max-w-[17rem] space-y-6">
-        <h1 className="text-[1.75rem] font-bold tracking-tight text-white">E-posta Doğrulama</h1>
-        <p className="text-xs text-white/60">
-          <span className="text-white">{email}</span> adresine gönderilen 6 haneli kodu girin.
-        </p>
-        <GlassInput
-          icon={KeyRound}
-          name="code"
-          inputMode="numeric"
-          pattern="[0-9]{6}"
-          maxLength={6}
-          placeholder="Doğrulama kodu"
-          autoComplete="one-time-code"
-          required
-        />
-        {error ? <Message kind="error">{error}</Message> : null}
-        <GlassButton type="submit" className="w-full py-3" disabled={loading}>
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          Doğrula
-        </GlassButton>
-        {footer}
-      </form>
-    );
-  }
-
+// Public kayıt yok (müşteri başına ayrı kurulum): hesapları firma yöneticisi açar
+function SignupInfo({ onSwitch }: { onSwitch: () => void }) {
   return (
-    <form onSubmit={handleRegister} className="w-full max-w-[17rem] space-y-6">
+    <div className="w-full max-w-[17rem] space-y-6">
       <h1 className="text-[1.75rem] font-bold tracking-tight text-white">Hesap Oluştur</h1>
-      <div className="space-y-5">
-        <GlassInput icon={User} name="name" placeholder="Ad Soyad" autoComplete="name" required minLength={2} />
-        <GlassInput icon={Mail} name="email" type="email" placeholder="E-posta" autoComplete="email" required />
-        <GlassInput
-          icon={Lock}
-          name="password"
-          type="password"
-          placeholder="Şifre (en az 10 karakter, harf ve rakam)"
-          autoComplete="new-password"
-          required
-          minLength={10}
-        />
-      </div>
-      {error ? <Message kind="error">{error}</Message> : null}
-      <GlassButton type="submit" className="w-full py-3" disabled={loading}>
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-        Kayıt Ol
+      <Message kind="info">
+        Rotapia hesapları firmanızın yöneticisi tarafından açılır. Erişim için firma yöneticinize başvurun.
+      </Message>
+      <GlassButton type="button" onClick={onSwitch} className="w-full py-3">
+        Giriş ekranına dön
       </GlassButton>
-      {footer}
-    </form>
+      <p className="text-center text-xs text-white/60">
+        Zaten hesabınız var mı?{" "}
+        <button type="button" onClick={onSwitch} className="font-semibold text-white underline underline-offset-2">
+          Giriş Yap
+        </button>
+      </p>
+    </div>
   );
 }
 
@@ -352,22 +226,12 @@ function PanelContent({ mode, onSwitch }: { mode: Mode; onSwitch: () => void }) 
   );
 }
 
-export function AuthCard({ registrationOpen }: { registrationOpen: boolean }) {
+export function AuthCard() {
   const searchParams = useSearchParams();
   const [mode, setMode] = useState<Mode>(searchParams.get("mode") === "signup" ? "signup" : "login");
-  const [notice, setNotice] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (searchParams.get("registered") === "true") setNotice("Kayıt başarılı. Giriş yapabilirsiniz.");
-    if (searchParams.get("verified") === "true") setNotice("E-postanız doğrulandı. Giriş yapabilirsiniz.");
-  }, [searchParams]);
 
   const isLogin = mode === "login";
   const toggle = () => setMode((m) => (m === "login" ? "signup" : "login"));
-  const handleRegistered = (message: string) => {
-    setNotice(message);
-    setMode("login");
-  };
 
   const formTransition = { duration: DURATION * 0.6, ease: EASE };
 
@@ -418,7 +282,7 @@ export function AuthCard({ registrationOpen }: { registrationOpen: boolean }) {
             style={{ pointerEvents: isLogin ? "auto" : "none" }}
             aria-hidden={!isLogin}
           >
-            <LoginForm onSwitch={toggle} notice={notice} />
+            <LoginForm onSwitch={toggle} notice={null} />
           </motion.div>
 
           <motion.div
@@ -429,7 +293,7 @@ export function AuthCard({ registrationOpen }: { registrationOpen: boolean }) {
             style={{ pointerEvents: isLogin ? "none" : "auto" }}
             aria-hidden={isLogin}
           >
-            <SignupForm onSwitch={toggle} registrationOpen={registrationOpen} onRegistered={handleRegistered} />
+            <SignupInfo onSwitch={toggle} />
           </motion.div>
 
           {/* drop-shadow, clip-path ile kesilen kenarı takip eder → eğik parlak ayraç çizgisi */}
@@ -464,9 +328,9 @@ export function AuthCard({ registrationOpen }: { registrationOpen: boolean }) {
               className="flex w-full justify-center"
             >
               {isLogin ? (
-                <LoginForm onSwitch={toggle} notice={notice} />
+                <LoginForm onSwitch={toggle} notice={null} />
               ) : (
-                <SignupForm onSwitch={toggle} registrationOpen={registrationOpen} onRegistered={handleRegistered} />
+                <SignupInfo onSwitch={toggle} />
               )}
             </motion.div>
           </AnimatePresence>
