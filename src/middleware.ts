@@ -46,9 +46,13 @@ export async function middleware(req: NextRequest) {
   }
 
   // Giriş kontrolü
+  // Çerez adı (https'te "__Secure-" önekli) isteğin protokolüne göre seçilir.
+  // Varsayılan NEXTAUTH_URL'e bakar; değer "https://" ile başlamazsa giriş başarılı olsa da
+  // middleware çerezi bulamaz ve kullanıcı sürekli /login'e döner.
   const token = await getToken({
     req,
     secret: process.env.NEXTAUTH_SECRET,
+    secureCookie: req.nextUrl.protocol === "https:",
   });
 
   if (!token) {
