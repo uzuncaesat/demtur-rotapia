@@ -97,14 +97,16 @@ function ForgotPasswordForm({ onDone, onBack }: { onDone: () => void; onBack: ()
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [kod, setKod] = useState("");
 
   const requestCode = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setLoading(true);
     setError(null);
     try {
-      const { message } = await postReset({ action: "request", email });
-      setInfo(message ?? null);
+      await postReset({ action: "request", email });
+      setInfo(`${email} kayıtlıysa 6 haneli kod gönderildi (15 dk geçerli). Gereksiz klasörüne de bakın.`);
+      setKod("");
       setStep("code");
     } catch (err) {
       setError(err instanceof Error ? err.message : "İşlem başarısız");
@@ -122,7 +124,7 @@ function ForgotPasswordForm({ onDone, onBack }: { onDone: () => void; onBack: ()
       await postReset({
         action: "confirm",
         email,
-        kod: String(form.get("kod") ?? ""),
+        kod,
         yeniSifre: String(form.get("yeniSifre") ?? ""),
         yeniSifreTekrar: String(form.get("yeniSifreTekrar") ?? ""),
       });
@@ -135,7 +137,7 @@ function ForgotPasswordForm({ onDone, onBack }: { onDone: () => void; onBack: ()
   };
 
   return (
-    <div className="w-full max-w-[17rem] space-y-6">
+    <div className={cn("w-full max-w-[17rem]", step === "code" ? "space-y-4" : "space-y-6")}>
       <h1 className="text-[1.75rem] font-bold tracking-tight text-white">Şifre Sıfırla</h1>
       {step === "email" ? (
         <form onSubmit={requestCode} className="space-y-5">
@@ -156,17 +158,23 @@ function ForgotPasswordForm({ onDone, onBack }: { onDone: () => void; onBack: ()
           </GlassButton>
         </form>
       ) : (
-        <form onSubmit={confirm} className="space-y-5">
+        <form onSubmit={confirm} className="space-y-4">
           {info ? <Message kind="info">{info}</Message> : null}
+          {/* Şifre yöneticileri e-postayı buraya doldursun (kod kutusuna değil) */}
+          <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
           <GlassInput
             icon={KeyRound}
             name="kod"
+            type="text"
             inputMode="numeric"
-            pattern="[0-9]{6}"
             maxLength={6}
-            placeholder="6 haneli kod"
+            placeholder="E-postadaki 6 haneli kod"
             autoComplete="one-time-code"
+            autoFocus
             required
+            value={kod}
+            // Yalnızca rakam: otomatik doldurma e-posta yazsa bile kutu boş kalır
+            onChange={(e) => setKod(e.target.value.replace(/\D/g, "").slice(0, 6))}
           />
           <GlassInput icon={Lock} name="yeniSifre" type="password" placeholder="Yeni şifre" autoComplete="new-password" required />
           <GlassInput
@@ -179,27 +187,31 @@ function ForgotPasswordForm({ onDone, onBack }: { onDone: () => void; onBack: ()
           />
           <p className="text-[11px] text-white/45">En az 10 karakter, harf ve rakam içermeli.</p>
           {error ? <Message kind="error">{error}</Message> : null}
-          <GlassButton type="submit" className="w-full py-3" disabled={loading}>
+          <GlassButton type="submit" className="w-full py-2.5" disabled={loading || kod.length !== 6}>
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {loading ? "Kaydediliyor…" : "Şifreyi değiştir"}
           </GlassButton>
+        </form>
+      )}
+      <div className="flex items-center justify-between text-xs">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 text-white/60 hover:text-white"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> Girişe dön
+        </button>
+        {step === "code" ? (
           <button
             type="button"
             onClick={() => requestCode()}
             disabled={loading}
-            className="w-full text-center text-xs text-white/50 hover:text-white/80"
+            className="text-white/50 hover:text-white/80"
           >
-            Kod gelmedi mi? Yeniden gönder
+            Kodu yeniden gönder
           </button>
-        </form>
-      )}
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex items-center gap-1.5 text-xs text-white/60 hover:text-white"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" /> Giriş ekranına dön
-      </button>
+        ) : null}
+      </div>
     </div>
   );
 }
