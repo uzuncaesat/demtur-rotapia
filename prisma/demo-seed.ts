@@ -45,13 +45,25 @@ async function guard() {
       'Bu script veritabanındaki demo verisini silip yeniden oluşturur. Onaylıyorsanız "--onay" ile çalıştırın.'
     );
   }
-  const foreignOrgs = await prisma.organization.count({ where: { id: { not: DEMO_ORG_ID } } });
+  // Migration her yeni veritabanına boş bir "default-org" ekler; yalnızca verisi olan organizasyonlar engeller
+  const foreignOrgs = await prisma.organization.count({
+    where: {
+      id: { not: DEMO_ORG_ID },
+      OR: [
+        { users: { some: {} } },
+        { suppliers: { some: {} } },
+        { drivers: { some: {} } },
+        { vehicles: { some: {} } },
+        { projects: { some: {} } },
+      ],
+    },
+  });
   const foreignUsers = await prisma.user.count({
     where: { OR: [{ organizationId: null }, { organizationId: { not: DEMO_ORG_ID } }] },
   });
   if (foreignOrgs > 0 || foreignUsers > 0) {
     throw new Error(
-      `DURDURULDU: Bu veritabanında demo dışı ${foreignOrgs} organizasyon / ${foreignUsers} kullanıcı var. ` +
+      `DURDURULDU: Bu veritabanında verisi olan demo dışı ${foreignOrgs} organizasyon / ${foreignUsers} kullanıcı var. ` +
         "Canlı veya müşteri veritabanı olabilir. Demo verisi yalnızca boş/ayrı bir demo veritabanına yüklenir."
     );
   }
