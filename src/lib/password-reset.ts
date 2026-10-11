@@ -64,6 +64,12 @@ export const resetRequestSchema = z.object({
   email: z.string().trim().email("Geçerli bir e-posta girin"),
 });
 
+/** Yalnızca kod kontrolü (kod ekranı otomatik doğrular; şifre sonraki adımda) */
+export const resetVerifySchema = z.object({
+  email: z.string().trim().email("Geçerli bir e-posta girin"),
+  kod: z.string().trim().regex(/^\d{6}$/, "Kod 6 haneli olmalı"),
+});
+
 export const resetConfirmSchema = z
   .object({
     email: z.string().trim().email("Geçerli bir e-posta girin"),

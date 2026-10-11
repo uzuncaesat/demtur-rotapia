@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, KeyRound, Loader2, Lock, User } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, Lock, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RotapiaLogo } from "@/components/brand/logo";
 
@@ -90,14 +90,85 @@ async function postReset(payload: Record<string, string>) {
   return body as { message?: string };
 }
 
-// Şifremi unuttum: 1) e-posta → kod gönderilir  2) kod + yeni şifre
+const OTP_LENGTH = 6;
+
+// Tek tek kutulu kod girişi: yazınca sonraki kutuya geçer, geri silince öncekine döner, yapıştırma desteklenir
+function OtpInput({
+  value,
+  onChange,
+  disabled,
+  invalid,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  invalid?: boolean;
+}) {
+  const refs = useRef<Array<HTMLInputElement | null>>([]);
+  const digits = Array.from({ length: OTP_LENGTH }, (_, i) => value[i] ?? "");
+
+  const focus = (i: number) => refs.current[Math.max(0, Math.min(OTP_LENGTH - 1, i))]?.focus();
+
+  const setFrom = (index: number, raw: string) => {
+    const incoming = raw.replace(/\D/g, "");
+    if (!incoming) return;
+    const next = (value.slice(0, index) + incoming).slice(0, OTP_LENGTH);
+    onChange(next);
+    focus(next.length);
+  };
+
+  return (
+    <div className="flex justify-between gap-2" onPaste={(e) => {
+      e.preventDefault();
+      onChange(e.clipboardData.getData("text").replace(/\D/g, "").slice(0, OTP_LENGTH));
+    }}>
+      {digits.map((d, i) => (
+        <input
+          key={i}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+          type="text"
+          inputMode="numeric"
+          autoComplete={i === 0 ? "one-time-code" : "off"}
+          aria-label={`Kodun ${i + 1}. hanesi`}
+          maxLength={OTP_LENGTH}
+          value={d}
+          disabled={disabled}
+          autoFocus={i === 0}
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => setFrom(i, e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Backspace") {
+              e.preventDefault();
+              if (d) onChange(value.slice(0, i) + value.slice(i + 1));
+              else if (i > 0) {
+                onChange(value.slice(0, i - 1) + value.slice(i));
+                focus(i - 1);
+              }
+            } else if (e.key === "ArrowLeft") focus(i - 1);
+            else if (e.key === "ArrowRight") focus(i + 1);
+          }}
+          className={cn(
+            "h-12 w-10 rounded-xl border bg-black/45 text-center text-xl font-semibold text-white caret-orange-400",
+            "shadow-[inset_0_1px_0_rgba(255,255,255,0.08),3px_3px_0_-1px_rgba(255,90,31,0.75)]",
+            "transition-all focus:-translate-y-0.5 focus:border-orange-400/70 focus:outline-none disabled:opacity-60",
+            invalid ? "border-red-400/60" : "border-white/15"
+          )}
+        />
+      ))}
+    </div>
+  );
+}
+
+// Şifremi unuttum: 1) e-posta → kod gönderilir  2) kod (otomatik doğrulanır)  3) yeni şifre
 function ForgotPasswordForm({ onDone, onBack }: { onDone: () => void; onBack: () => void }) {
-  const [step, setStep] = useState<"email" | "code">("email");
+  const [step, setStep] = useState<"email" | "code" | "password">("email");
   const [email, setEmail] = useState("");
+  const [kod, setKod] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
-  const [kod, setKod] = useState("");
+  const [resent, setResent] = useState(false);
 
   const requestCode = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -105,7 +176,6 @@ function ForgotPasswordForm({ onDone, onBack }: { onDone: () => void; onBack: ()
     setError(null);
     try {
       await postReset({ action: "request", email });
-      setInfo(`${email} kayıtlıysa 6 haneli kod gönderildi (15 dk geçerli). Gereksiz klasörüne de bakın.`);
       setKod("");
       setStep("code");
     } catch (err) {
@@ -113,6 +183,26 @@ function ForgotPasswordForm({ onDone, onBack }: { onDone: () => void; onBack: ()
     } finally {
       setLoading(false);
     }
+  };
+
+  const verify = async (code: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      await postReset({ action: "verify", email, kod: code });
+      setStep("password");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Kod doğrulanamadı");
+      setKod("");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const changeCode = (code: string) => {
+    setKod(code);
+    setError(null);
+    if (code.length === OTP_LENGTH && !loading) void verify(code);
   };
 
   const confirm = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -136,83 +226,100 @@ function ForgotPasswordForm({ onDone, onBack }: { onDone: () => void; onBack: ()
     }
   };
 
-  return (
-    <div className={cn("w-full max-w-[17rem]", step === "code" ? "space-y-4" : "space-y-6")}>
-      <h1 className="text-[1.75rem] font-bold tracking-tight text-white">Şifre Sıfırla</h1>
-      {step === "email" ? (
-        <form onSubmit={requestCode} className="space-y-5">
-          <p className="text-xs text-white/60">Hesabınızın e-postasını girin; size 6 haneli bir kod gönderelim.</p>
-          <GlassInput
-            icon={User}
-            type="email"
-            placeholder="E-posta"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          {error ? <Message kind="error">{error}</Message> : null}
-          <GlassButton type="submit" className="w-full py-3" disabled={loading}>
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {loading ? "Gönderiliyor…" : "Kod gönder"}
-          </GlassButton>
-        </form>
-      ) : (
-        <form onSubmit={confirm} className="space-y-4">
-          {info ? <Message kind="info">{info}</Message> : null}
-          {/* Şifre yöneticileri e-postayı buraya doldursun (kod kutusuna değil) */}
-          <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
-          <GlassInput
-            icon={KeyRound}
-            name="kod"
-            type="text"
-            inputMode="numeric"
-            maxLength={6}
-            placeholder="E-postadaki 6 haneli kod"
-            autoComplete="one-time-code"
-            autoFocus
-            required
-            value={kod}
-            // Yalnızca rakam: otomatik doldurma e-posta yazsa bile kutu boş kalır
-            onChange={(e) => setKod(e.target.value.replace(/\D/g, "").slice(0, 6))}
-          />
-          <GlassInput icon={Lock} name="yeniSifre" type="password" placeholder="Yeni şifre" autoComplete="new-password" required />
-          <GlassInput
-            icon={Lock}
-            name="yeniSifreTekrar"
-            type="password"
-            placeholder="Yeni şifre (tekrar)"
-            autoComplete="new-password"
-            required
-          />
-          <p className="text-[11px] text-white/45">En az 10 karakter, harf ve rakam içermeli.</p>
-          {error ? <Message kind="error">{error}</Message> : null}
-          <GlassButton type="submit" className="w-full py-2.5" disabled={loading || kod.length !== 6}>
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {loading ? "Kaydediliyor…" : "Şifreyi değiştir"}
-          </GlassButton>
-        </form>
-      )}
-      <div className="flex items-center justify-between text-xs">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-white/60 hover:text-white"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Girişe dön
-        </button>
-        {step === "code" ? (
+  const backLink = (
+    <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-xs text-white/60 hover:text-white">
+      <ArrowLeft className="h-3.5 w-3.5" /> Girişe dön
+    </button>
+  );
+
+  if (step === "code") {
+    return (
+      <div className="w-full max-w-[17rem] space-y-6 text-center">
+        <div className="space-y-2">
+          <h1 className="text-[1.6rem] font-bold tracking-tight text-white">Kodu doğrulayalım</h1>
+          <p className="text-xs leading-relaxed text-white/60">
+            <span className="text-white/85">{email}</span> adresine 6 haneli bir kod gönderdik.
+            Girdiğinizde otomatik doğrulanır.
+          </p>
+        </div>
+        <OtpInput value={kod} onChange={changeCode} disabled={loading} invalid={Boolean(error)} />
+        <div className="min-h-[2.25rem]">
+          {loading ? (
+            <Loader2 className="mx-auto h-4 w-4 animate-spin text-white/70" />
+          ) : error ? (
+            <Message kind="error">{error}</Message>
+          ) : resent ? (
+            <p className="text-xs text-emerald-300/80">Yeni kod gönderildi.</p>
+          ) : null}
+        </div>
+        <p className="text-xs text-white/50">
+          Kod gelmedi mi? Gereksiz klasörüne bakın ya da{" "}
           <button
             type="button"
-            onClick={() => requestCode()}
             disabled={loading}
-            className="text-white/50 hover:text-white/80"
+            onClick={async () => {
+              await requestCode();
+              setResent(true);
+            }}
+            className="font-semibold text-white hover:underline"
           >
-            Kodu yeniden gönder
+            Yeniden gönder
           </button>
-        ) : null}
+        </p>
+        <div className="flex justify-center">{backLink}</div>
       </div>
-    </div>
+    );
+  }
+
+  if (step === "password") {
+    return (
+      <form onSubmit={confirm} className="w-full max-w-[17rem] space-y-5">
+        <div className="space-y-2">
+          <h1 className="text-[1.6rem] font-bold tracking-tight text-white">Yeni şifre</h1>
+          <p className="text-xs text-white/60">Kod doğrulandı. Yeni şifrenizi belirleyin.</p>
+        </div>
+        {/* Şifre yöneticileri yeni şifreyi doğru hesaba kaydetsin */}
+        <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
+        <GlassInput icon={Lock} name="yeniSifre" type="password" placeholder="Yeni şifre" autoComplete="new-password" autoFocus required />
+        <GlassInput
+          icon={Lock}
+          name="yeniSifreTekrar"
+          type="password"
+          placeholder="Yeni şifre (tekrar)"
+          autoComplete="new-password"
+          required
+        />
+        <p className="text-[11px] text-white/45">En az 10 karakter, harf ve rakam içermeli.</p>
+        {error ? <Message kind="error">{error}</Message> : null}
+        <GlassButton type="submit" className="w-full py-3" disabled={loading}>
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {loading ? "Kaydediliyor…" : "Şifreyi değiştir"}
+        </GlassButton>
+        {backLink}
+      </form>
+    );
+  }
+
+  return (
+    <form onSubmit={requestCode} className="w-full max-w-[17rem] space-y-6">
+      <h1 className="text-[1.75rem] font-bold tracking-tight text-white">Şifre Sıfırla</h1>
+      <p className="text-xs text-white/60">Hesabınızın e-postasını girin; size 6 haneli bir kod gönderelim.</p>
+      <GlassInput
+        icon={User}
+        type="email"
+        placeholder="E-posta"
+        autoComplete="email"
+        required
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      {error ? <Message kind="error">{error}</Message> : null}
+      <GlassButton type="submit" className="w-full py-3" disabled={loading}>
+        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+        {loading ? "Gönderiliyor…" : "Kod gönder"}
+      </GlassButton>
+      {backLink}
+    </form>
   );
 }
 

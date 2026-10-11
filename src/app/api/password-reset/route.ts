@@ -18,11 +18,13 @@ import {
   resetCodeEmailHtml,
   resetConfirmSchema,
   resetRequestSchema,
+  resetVerifySchema,
 } from "@/lib/password-reset";
 
 // "Şifremi unuttum" — giriş gerektirmez (middleware'de açık).
 //   { action: "request", email }                                   → e-postaya 6 haneli kod
-//   { action: "confirm", email, kod, yeniSifre, yeniSifreTekrar }  → şifreyi değiştirir
+//   { action: "verify", email, kod }                               → yalnızca kodu kontrol eder (kod ekranı)
+//   { action: "confirm", email, kod, yeniSifre, yeniSifreTekrar }  → kodu tekrar kontrol edip şifreyi değiştirir
 // Yanıtlar hesabın var olup olmadığını belli etmez.
 
 function findUserByEmail(email: string) {
@@ -40,6 +42,36 @@ function findUserByEmail(email: string) {
       resetRequestCount: true,
     },
   });
+}
+
+type ResetUser = NonNullable<Awaited<ReturnType<typeof findUserByEmail>>>;
+
+/** Kod geçersiz/hatalıysa hata yanıtı (hatalıda deneme hakkı düşülür); geçerliyse null */
+async function rejectInvalidCode(user: ResetUser | null, kod: string) {
+  const result = user ? checkResetCode(user, kod) : "invalid";
+  if (!user || result === "invalid") {
+    return NextResponse.json({ error: RESET_INVALID_CODE_MESSAGE }, { status: 400 });
+  }
+  if (result === "wrong") {
+    const attempts = user.resetCodeAttempts + 1;
+    await prisma.user.update({
+      where: { id: user.id },
+      // Hak bitince kod tamamen geçersiz kılınır
+      data:
+        attempts >= RESET_MAX_ATTEMPTS
+          ? { resetCodeHash: null, resetCodeExpires: null, resetCodeAttempts: 0 }
+          : { resetCodeAttempts: attempts },
+    });
+    const left = RESET_MAX_ATTEMPTS - attempts;
+    return NextResponse.json(
+      {
+        error:
+          left > 0 ? `Kod hatalı. ${left} deneme hakkınız kaldı.` : "Kod hatalı. Deneme hakkınız bitti; yeni kod isteyin.",
+      },
+      { status: 400 }
+    );
+  }
+  return null;
 }
 
 export async function POST(req: NextRequest) {
@@ -89,35 +121,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: RESET_REQUEST_MESSAGE });
     }
 
+    if (body?.action === "verify") {
+      const data = resetVerifySchema.parse(body);
+      const rejected = await rejectInvalidCode(await findUserByEmail(data.email), data.kod);
+      return rejected ?? NextResponse.json({ success: true });
+    }
+
     if (body?.action === "confirm") {
       const data = resetConfirmSchema.parse(body);
       const user = await findUserByEmail(data.email);
-      const result = user ? checkResetCode(user, data.kod) : "invalid";
-
-      if (!user || result === "invalid") {
-        return NextResponse.json({ error: RESET_INVALID_CODE_MESSAGE }, { status: 400 });
-      }
-      if (result === "wrong") {
-        const attempts = user.resetCodeAttempts + 1;
-        await prisma.user.update({
-          where: { id: user.id },
-          // Hak bitince kod tamamen geçersiz kılınır
-          data:
-            attempts >= RESET_MAX_ATTEMPTS
-              ? { resetCodeHash: null, resetCodeExpires: null, resetCodeAttempts: 0 }
-              : { resetCodeAttempts: attempts },
-        });
-        const left = RESET_MAX_ATTEMPTS - attempts;
-        return NextResponse.json(
-          {
-            error:
-              left > 0
-                ? `Kod hatalı. ${left} deneme hakkınız kaldı.`
-                : "Kod hatalı. Deneme hakkınız bitti; yeni kod isteyin.",
-          },
-          { status: 400 }
-        );
-      }
+      const rejected = await rejectInvalidCode(user, data.kod);
+      if (rejected || !user) return rejected!;
 
       await prisma.user.update({
         where: { id: user.id },
