@@ -73,10 +73,17 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const validatedData = routeSchema.parse(body);
 
-    if (!(await findOrgProject(validatedData.projectId, getOrgId(session!)))) {
+    const project = await findOrgProject(validatedData.projectId, getOrgId(session!));
+    if (!project) {
       return NextResponse.json(
         { error: "Proje bulunamadı" },
         { status: 404 }
+      );
+    }
+    if (!project.aktif) {
+      return NextResponse.json(
+        { error: "Proje pasif. Yeni kayıt için önce projeyi aktife alın." },
+        { status: 409 }
       );
     }
 

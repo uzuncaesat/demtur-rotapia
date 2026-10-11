@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { extraWorkSchema } from "@/lib/validations/extra-work";
 import { requireAuth, requireFactoryPriceEditAuth, getOrgFilter, getOrgId, handleOrgError } from "@/lib/api-auth";
-import { belongsToOrg } from "@/lib/org-access";
+import { belongsToOrg, findOrgProject } from "@/lib/org-access";
 import { logAudit } from "@/lib/audit";
 import { encryptExtraWorkPrices } from "@/lib/price-repository";
 import { mapExtraWorkForClient, mapExtraWorksForClient } from "@/lib/price-sanitize";
@@ -82,6 +82,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Proje, araç veya tedarikçi bulunamadı" },
         { status: 404 }
+      );
+    }
+    if (!(await findOrgProject(validated.projectId, getOrgId(session!)))?.aktif) {
+      return NextResponse.json(
+        { error: "Proje pasif. Yeni kayıt için önce projeyi aktife alın." },
+        { status: 409 }
       );
     }
 

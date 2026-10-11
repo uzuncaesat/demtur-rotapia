@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 export function findOrgProject(id: string, organizationId: string) {
   return prisma.project.findFirst({
     where: { id, organizationId },
-    select: { id: true },
+    select: { id: true, aktif: true },
   });
 }
 

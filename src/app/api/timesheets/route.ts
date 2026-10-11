@@ -90,6 +90,12 @@ export async function POST(req: NextRequest) {
         { status: 404 }
       );
     }
+    if (!project.aktif) {
+      return NextResponse.json(
+        { error: "Proje pasif. Yeni kayıt için önce projeyi aktife alın." },
+        { status: 409 }
+      );
+    }
 
     // Check if timesheet already exists
     let timesheet = await prisma.timesheet.findUnique({

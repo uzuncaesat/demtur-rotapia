@@ -237,6 +237,9 @@ model Project {
   aciklama        String?
   baslangicTarihi DateTime?
   bitisTarihi     DateTime?
+  // Pasif proje listelerde/yeni kayıt ekranlarında görünmez ama silinmez; tekrar aktife alınabilir
+  aktif           Boolean   @default(true)
+  pasifTarihi     DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   

@@ -167,3 +167,49 @@ export async function DELETE(
     );
   }
 }
+
+// PATCH - Projeyi aktife / pasife al  { aktif: boolean }. Veri silinmez.
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const { session, error } = await requireAuth();
+    if (error) return error;
+
+    const body = await req.json().catch(() => null);
+    if (typeof body?.aktif !== "boolean") {
+      return NextResponse.json({ error: "aktif (true/false) zorunludur" }, { status: 400 });
+    }
+
+    const existing = await prisma.project.findFirst({
+      where: { id: params.id, ...getOrgFilter(session!) },
+      select: { id: true, ad: true, aktif: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Proje bulunamadı" }, { status: 404 });
+    }
+    if (existing.aktif === body.aktif) {
+      return NextResponse.json(existing);
+    }
+
+    const project = await prisma.project.update({
+      where: { id: existing.id },
+      data: { aktif: body.aktif, pasifTarihi: body.aktif ? null : new Date() },
+      select: { id: true, ad: true, aktif: true, pasifTarihi: true },
+    });
+
+    await logAudit(session, {
+      action: "UPDATE",
+      entity: "PROJECT",
+      entityId: project.id,
+      summary: `"${project.ad}" projesi ${project.aktif ? "aktife alındı" : "pasife alındı"}`,
+      changes: { aktif: { from: existing.aktif, to: project.aktif } },
+    });
+
+    return NextResponse.json(project);
+  } catch (error) {
+    console.error("Project PATCH error:", error);
+    return NextResponse.json({ error: "Proje güncellenemedi" }, { status: 500 });
+  }
+}

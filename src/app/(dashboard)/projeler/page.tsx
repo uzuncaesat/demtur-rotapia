@@ -29,7 +29,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Edit, FolderKanban, MoreHorizontal, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Edit, FolderKanban, MoreHorizontal, Trash2 } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -44,6 +45,7 @@ interface Project {
   aciklama: string | null;
   baslangicTarihi: string | null;
   bitisTarihi: string | null;
+  aktif: boolean;
   _count: {
     vehicles: number;
     routes: number;
@@ -51,10 +53,23 @@ interface Project {
   };
 }
 
-async function fetchProjects(): Promise<Project[]> {
-  const res = await fetch("/api/projects");
+type Durum = "aktif" | "pasif" | "tumu";
+
+async function fetchProjects(durum: Durum): Promise<Project[]> {
+  const res = await fetch(`/api/projects?durum=${durum}`);
   if (!res.ok) throw new Error("Projeler yüklenemedi");
   return res.json();
+}
+
+async function setProjectActive(id: string, aktif: boolean) {
+  const res = await fetch(`/api/projects/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ aktif }),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error || "Proje güncellenemedi");
+  return body;
 }
 
 async function deleteProject(id: string) {
@@ -68,10 +83,28 @@ export default function ProjectsPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [durum, setDurum] = useState<Durum>("aktif");
 
   const { data: projects, isLoading } = useQuery({
-    queryKey: ["projects"],
-    queryFn: fetchProjects,
+    queryKey: ["projects", durum],
+    queryFn: () => fetchProjects(durum),
+  });
+
+  const activeMutation = useMutation({
+    mutationFn: ({ id, aktif }: { id: string; aktif: boolean }) => setProjectActive(id, aktif),
+    onSuccess: (project: { ad: string; aktif: boolean }) => {
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      toast({
+        title: project.aktif ? "Proje aktife alındı" : "Proje pasife alındı",
+        description: project.aktif
+          ? `${project.ad} tekrar listelerde ve yeni kayıt ekranlarında görünecek.`
+          : `${project.ad} listelerde gizlendi; verileri korunuyor. "Pasif" sekmesinden geri alabilirsiniz.`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Hata", description: error.message, variant: "destructive" });
+    },
   });
 
   const deleteMutation = useMutation({
@@ -102,7 +135,23 @@ export default function ProjectsPage() {
         actionHref="/projeler/yeni"
       />
 
-      {!isLoading && !hasProjects ? (
+      <div className="mb-4">
+        <Tabs value={durum} onValueChange={(v) => setDurum(v as Durum)}>
+          <TabsList>
+            <TabsTrigger value="aktif">Aktif</TabsTrigger>
+            <TabsTrigger value="pasif">Pasif</TabsTrigger>
+            <TabsTrigger value="tumu">Tümü</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
+
+      {!isLoading && !hasProjects && durum === "pasif" ? (
+        <EmptyState
+          icon={FolderKanban}
+          title="Pasif proje yok"
+          description="Pasife aldığınız projeler burada görünür; verileri silinmez ve istediğiniz zaman tekrar aktife alabilirsiniz."
+        />
+      ) : !isLoading && !hasProjects ? (
         <EmptyState
           icon={FolderKanban}
           title="Henüz proje yok"
@@ -138,8 +187,9 @@ export default function ProjectsPage() {
                   >
                     <TableCell>
                       <div>
-                        <p className="font-medium text-foreground">
+                        <p className="flex items-center gap-2 font-medium text-foreground">
                           {project.ad}
+                          {!project.aktif ? <Badge variant="warning">Pasif</Badge> : null}
                         </p>
                         {project.aciklama ? (
                           <p className="text-xs text-muted-foreground truncate max-w-xs">
@@ -185,6 +235,11 @@ export default function ProjectsPage() {
                                 <Edit /> Düzenle
                               </Link>
                             </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => activeMutation.mutate({ id: project.id, aktif: !project.aktif })}
+                            >
+                              {project.aktif ? <><Archive /> Pasife al</> : <><ArchiveRestore /> Aktife al</>}
+                            </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
                               onClick={() => setDeleteId(project.id)}
@@ -210,7 +265,8 @@ export default function ProjectsPage() {
             <AlertDialogTitle>Projeyi sil</AlertDialogTitle>
             <AlertDialogDescription>
               Bu projeyi silmek istediğinizden emin misiniz? Tüm güzergahlar ve
-              puantajlar da silinecektir.
+              puantajlar da kalıcı olarak silinecektir. İşi ileride sürdürme ihtimaliniz
+              varsa silmek yerine &quot;Pasife al&quot; seçeneğini kullanın; veriler korunur.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

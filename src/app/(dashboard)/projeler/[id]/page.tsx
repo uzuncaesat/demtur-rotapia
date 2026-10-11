@@ -40,7 +40,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Edit, FolderKanban, Car, Route, Plus, Trash2, MapPin, ClipboardList } from "lucide-react";
+import { Archive, ArchiveRestore, Edit, FolderKanban, Car, Route, Plus, Trash2, MapPin, ClipboardList } from "lucide-react";
 import Link from "next/link";
 import { BackButton } from "@/components/layout/back-button";
 import { useToast } from "@/components/ui/use-toast";
@@ -51,6 +51,8 @@ import { Label } from "@/components/ui/label";
 interface ProjectDetail {
   id: string;
   ad: string;
+  aktif: boolean;
+  pasifTarihi: string | null;
   aciklama: string | null;
   baslangicTarihi: string | null;
   bitisTarihi: string | null;
@@ -257,6 +259,27 @@ export default function ProjectDetailPage() {
     (v: { id: string }) => !assignedVehicleIds.includes(v.id)
   ) || [];
 
+  const activeMutation = useMutation({
+    mutationFn: async (aktif: boolean) => {
+      const res = await fetch(`/api/projects/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ aktif }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error || "Proje güncellenemedi");
+      return body as { aktif: boolean };
+    },
+    onSuccess: ({ aktif }) => {
+      queryClient.invalidateQueries({ queryKey: ["project", id] });
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      toast({ title: aktif ? "Proje aktife alındı" : "Proje pasife alındı" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Hata", description: error.message, variant: "destructive" });
+    },
+  });
+
   const addVehicleMutation = useMutation({
     mutationFn: ({ vehicleId }: { vehicleId: string }) =>
       addVehicleToProject(id, vehicleId),
@@ -379,19 +402,38 @@ export default function ProjectDetailPage() {
             <h1 className="text-2xl font-bold flex items-center gap-2">
               <FolderKanban className="w-6 h-6" />
               {project.ad}
+              {!project.aktif ? <Badge variant="warning">Pasif</Badge> : null}
             </h1>
             {project.aciklama && (
               <p className="text-muted-foreground">{project.aciklama}</p>
             )}
           </div>
         </div>
-        <Button asChild>
-          <Link href={`/projeler/${id}/duzenle`}>
-            <Edit className="w-4 h-4 mr-2" />
-            Düzenle
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => activeMutation.mutate(!project.aktif)}
+            disabled={activeMutation.isPending}
+          >
+            {project.aktif ? <Archive className="w-4 h-4" /> : <ArchiveRestore className="w-4 h-4" />}
+            {project.aktif ? "Pasife al" : "Aktife al"}
+          </Button>
+          <Button asChild>
+            <Link href={`/projeler/${id}/duzenle`}>
+              <Edit className="w-4 h-4 mr-2" />
+              Düzenle
+            </Link>
+          </Button>
+        </div>
       </div>
+
+      {!project.aktif ? (
+        <div className="mb-6 rounded-2xl border border-orange-500/30 bg-orange-500/10 px-4 py-3 text-sm text-orange-200">
+          Bu proje pasif{project.pasifTarihi ? ` (${new Date(project.pasifTarihi).toLocaleDateString("tr-TR")} tarihinden beri)` : ""}.
+          Projeler listesinde ve yeni puantaj, ek iş, güzergah ekranlarında görünmez; tüm verileri korunur.
+          İşe yeniden başladığınızda &quot;Aktife al&quot; ile geri getirebilirsiniz.
+        </div>
+      ) : null}
 
       {/* Proje Bilgileri */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">

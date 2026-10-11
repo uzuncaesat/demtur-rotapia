@@ -44,6 +44,7 @@ interface Supplier {
 interface Project {
   id: string;
   ad: string;
+  aktif?: boolean;
 }
 
 async function fetchSuppliers(): Promise<Supplier[]> {
@@ -52,8 +53,9 @@ async function fetchSuppliers(): Promise<Supplier[]> {
   return res.json();
 }
 
+// Raporlar geçmiş dönemleri de kapsar: pasif projeler de listelenir
 async function fetchProjects(): Promise<Project[]> {
-  const res = await fetch("/api/projects");
+  const res = await fetch("/api/projects?durum=tumu");
   if (!res.ok) throw new Error("Projeler yüklenemedi");
   return res.json();
 }
@@ -500,6 +502,7 @@ export default function ReportsPage() {
                                 className="cursor-pointer text-sm font-normal"
                               >
                                 {project.ad}
+                                {project.aktif === false ? <span className="ml-1 text-xs text-orange-400">(pasif)</span> : null}
                               </Label>
                             </div>
                           ))}

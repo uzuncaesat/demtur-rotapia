@@ -4,14 +4,18 @@ import { diffFields, logAudit } from "@/lib/audit";
 import { projectSchema } from "@/lib/validations";
 import { requireAuth, getOrgFilter, getOrgId } from "@/lib/api-auth";
 
-// GET - Tüm projeleri listele
-export async function GET() {
+// GET - Projeleri listele. ?durum=aktif (varsayılan) | pasif | tumu
+// Varsayılan "aktif": yeni kayıt ekranları (puantaj, ek iş, güzergah) pasif projeleri görmez.
+export async function GET(req: NextRequest) {
   try {
     const { session, error } = await requireAuth();
     if (error) return error;
 
+    const durum = new URL(req.url).searchParams.get("durum") ?? "aktif";
+    const aktifFilter = durum === "tumu" ? {} : { aktif: durum !== "pasif" };
+
     const projects = await prisma.project.findMany({
-      where: { ...getOrgFilter(session!) },
+      where: { ...getOrgFilter(session!), ...aktifFilter },
       orderBy: { createdAt: "desc" },
       include: {
         _count: {

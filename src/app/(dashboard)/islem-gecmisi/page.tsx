@@ -81,6 +81,7 @@ const FIELD_LABELS: Record<string, string> = {
   projectId: "Proje",
   driverId: "Şoför",
   role: "Rol",
+  aktif: "Durum",
   toplamSefer: "Toplam sefer",
   plaka: "Plaka",
   marka: "Marka",
@@ -118,6 +119,7 @@ function formatValue(key: string, value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (PRICE_FIELDS.has(field) && typeof value === "number") return formatCurrency(value);
   if (field === "ownership") return value === "OWNED" ? "Özmal" : "Kiralık";
+  if (field === "aktif" && typeof value === "boolean") return value ? "Aktif" : "Pasif";
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
     return new Date(value).toLocaleDateString("tr-TR");
   }
