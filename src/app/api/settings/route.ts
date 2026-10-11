@@ -48,11 +48,14 @@ export async function PATCH(req: NextRequest) {
     const body = await req.json();
     const { key, value } = body;
 
-    if (!key || typeof value !== "string") {
+    if (!key || typeof key !== "string" || typeof value !== "string") {
       return NextResponse.json(
         { error: "key ve value zorunludur" },
         { status: 400 }
       );
+    }
+    if (key.length > 100 || value.length > 1000) {
+      return NextResponse.json({ error: "Ayar değeri çok uzun" }, { status: 400 });
     }
 
     const orgFilter = getOrgFilter(auth.session!);

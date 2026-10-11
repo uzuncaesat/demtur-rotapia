@@ -417,6 +417,11 @@ function LoginForm({ onSwitch, notice }: { onSwitch: () => void; notice: string 
         <button type="button" onClick={() => setForgot(true)} className="text-white/50 hover:text-white/80">
           Şifrenizi mi unuttunuz?
         </button>
+        <p>
+          <a href="/kvkk" className="text-[11px] text-white/40 underline-offset-2 hover:text-white/70 hover:underline">
+            KVKK Aydınlatma Metni
+          </a>
+        </p>
       </div>
     </form>
   );

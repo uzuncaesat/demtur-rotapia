@@ -24,6 +24,7 @@ import {
   MessageSquare,
   TrendingUp,
   History,
+  Settings,
   type LucideIcon,
 } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
@@ -62,6 +63,7 @@ const menuItems: MenuItem[] = [
   { href: "/toplu-aktarma", label: "Toplu Aktarma", icon: FileSpreadsheet, adminOnly: true },
   { href: "/kullanicilar", label: "Kullanıcılar", icon: UserCog, adminOnly: true },
   { href: "/islem-gecmisi", label: "İşlem Geçmişi", icon: History, adminOnly: true },
+  { href: "/ayarlar", label: "Ayarlar", icon: Settings, adminOnly: true },
 ];
 
 const notificationsItem: MenuItem = { href: "/bildirimler", label: "Bildirimler", icon: Bell };
