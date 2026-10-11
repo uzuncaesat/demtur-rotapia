@@ -13,6 +13,7 @@ import {
   ClipboardList,
   FileText,
   LayoutDashboard,
+  KeyRound,
   LogOut,
   Briefcase,
   Bell,
@@ -110,6 +111,11 @@ function UserMenu({
           </p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/hesabim">
+            <KeyRound /> Şifre değiştir
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => signOut({ callbackUrl: "/login" })}
           className="text-destructive focus:text-destructive"

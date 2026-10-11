@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Car,
   ClipboardList,
+  KeyRound,
   LogOut,
   Bell,
   FileText,
@@ -136,6 +137,11 @@ export function SupplierSidebar({ onNavigate }: SupplierSidebarProps) {
               {session?.user?.email}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href="/tedarikci/hesabim">
+                <KeyRound /> Şifre değiştir
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => signOut({ callbackUrl: "/login" })}
               className="text-destructive focus:text-destructive"
