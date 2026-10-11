@@ -23,7 +23,9 @@ function utcDay(date: Date) {
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 }
 
-// GET - Ana sayfa (dashboard) verileri. ?days=7|30|90 (sefer trendi aralığı)
+// GET - Ana sayfa (dashboard) verileri.
+//   ?days=7|30|90  sefer trendi aralığı (seçilen ayın sonunda / bugün biter)
+//   ?yil=&ay=      dönem; verilmezse verisi olan en son ay (bu ay dahil)
 export async function GET(req: NextRequest) {
   try {
     const { session, error } = await requireAuth();
@@ -31,16 +33,37 @@ export async function GET(req: NextRequest) {
 
     const organizationId = getOrgId(session!);
     const isAdmin = canViewFactoryPrice(session!.user.role);
-    const daysParam = Number(new URL(req.url).searchParams.get("days"));
+    const searchParams = new URL(req.url).searchParams;
+    const daysParam = Number(searchParams.get("days"));
     const days = RANGES.has(daysParam) ? daysParam : 30;
 
     const now = new Date();
-    const today = utcDay(now);
+    const thisYil = now.getFullYear();
+    const thisAy = now.getMonth() + 1;
+
+    // Dönem: parametre ya da verisi olan en son ay (gelecek aylar hariç)
+    let yil = Number(searchParams.get("yil"));
+    let ay = Number(searchParams.get("ay"));
+    if (!Number.isInteger(yil) || !Number.isInteger(ay) || ay < 1 || ay > 12) {
+      const latest = await prisma.timesheet.findFirst({
+        where: {
+          project: { organizationId },
+          OR: [{ yil: { lt: thisYil } }, { yil: thisYil, ay: { lte: thisAy } }],
+          entries: { some: {} },
+        },
+        orderBy: [{ yil: "desc" }, { ay: "desc" }],
+        select: { yil: true, ay: true },
+      });
+      yil = latest?.yil ?? thisYil;
+      ay = latest?.ay ?? thisAy;
+    }
+
+    // Trend penceresi seçilen ayın son gününde (ya da bugün) biter
+    const monthEnd = Date.UTC(yil, ay, 0);
+    const today = Math.min(utcDay(now), monthEnd);
     const currentStart = new Date(today - (days - 1) * DAY);
     const previousStart = new Date(today - (2 * days - 1) * DAY);
 
-    const yil = now.getFullYear();
-    const ay = now.getMonth() + 1;
     const prev = ay === 1 ? { yil: yil - 1, ay: 12 } : { yil, ay: ay - 1 };
     const in30 = new Date(now.getTime() + 30 * DAY);
     const in7 = new Date(now.getTime() + 7 * DAY);
@@ -48,7 +71,10 @@ export async function GET(req: NextRequest) {
     const [trendEntries, monthTimesheets, lastMonthTrips, vehicleCounts, expiringDocs, vehiclesWithDates] =
       await Promise.all([
         prisma.timesheetEntry.findMany({
-          where: { tarih: { gte: previousStart }, timesheet: { project: { organizationId } } },
+          where: {
+            tarih: { gte: previousStart, lte: new Date(today) },
+            timesheet: { project: { organizationId } },
+          },
           select: { tarih: true, seferSayisi: true },
         }),
         prisma.timesheet.findMany({

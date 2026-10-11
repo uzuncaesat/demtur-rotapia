@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
@@ -8,6 +8,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Lock,
   Pencil,
   Plus,
@@ -66,8 +68,15 @@ const ORANGE = "#ff6a1a";
 const VIOLET = "#8b7bff";
 const SHARE_COLORS = ["#ff8a1f", "#ec4899", "#38bdf8", "#22c55e", "#a78bfa"];
 
-async function fetchOverview(days: number): Promise<Overview> {
-  const res = await fetch(`/api/dashboard/overview?days=${days}`, { cache: "no-store" });
+type Period = { yil: number; ay: number };
+
+async function fetchOverview(days: number, period: Period | null): Promise<Overview> {
+  const qs = new URLSearchParams({ days: String(days) });
+  if (period) {
+    qs.set("yil", String(period.yil));
+    qs.set("ay", String(period.ay));
+  }
+  const res = await fetch(`/api/dashboard/overview?${qs}`, { cache: "no-store" });
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new Error(body?.error || "Veriler yüklenemedi");
   return body;
@@ -216,7 +225,7 @@ function TrendCard({
         />
       </div>
 
-      <div className="relative mt-4 h-[260px] flex-1">
+      <div className="relative mt-4 h-[260px]">
         {loading ? (
           <Skeleton className="h-full w-full rounded-xl bg-white/5" />
         ) : (
@@ -307,7 +316,7 @@ function ProjectShareCard({ rows, loading }: { rows?: Overview["projectShare"]; 
   return (
     <Glass className="p-5">
       <h2 className="text-[17px] font-semibold tracking-tight">Proje Dağılımı</h2>
-      <p className="mt-0.5 text-[11px] text-white/45">Bu ayki seferlerin projelere göre payı</p>
+      <p className="mt-0.5 text-[11px] text-white/45">Seçili aydaki seferlerin projelere göre payı</p>
       <div className="mt-5 space-y-4">
         {loading
           ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-7 w-full bg-white/5" />)
@@ -332,7 +341,7 @@ function ProjectShareCard({ rows, loading }: { rows?: Overview["projectShare"]; 
                 </div>
               </div>
             ))
-          : <p className="py-8 text-center text-xs text-white/40">Bu ay henüz sefer girilmemiş.</p>}
+          : <p className="py-8 text-center text-xs text-white/40">Bu dönemde sefer girilmemiş.</p>}
       </div>
     </Glass>
   );
@@ -343,7 +352,7 @@ function TimesheetsCard({ rows, loading, period }: { rows?: Overview["timesheets
     <Glass className="p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <h2 className="text-[17px] font-semibold tracking-tight">Bu Ayın Puantajları</h2>
+          <h2 className="text-[17px] font-semibold tracking-tight">Dönem Puantajları</h2>
           <Chip>{period}</Chip>
         </div>
         <Link
@@ -398,7 +407,7 @@ function TimesheetsCard({ rows, loading, period }: { rows?: Overview["timesheets
                 </Link>
               </motion.div>
             ))
-          : <p className="py-8 text-center text-xs text-white/40">Bu ay için puantaj açılmamış.</p>}
+          : <p className="py-8 text-center text-xs text-white/40">Bu dönem için puantaj açılmamış.</p>}
       </div>
     </Glass>
   );
@@ -431,7 +440,7 @@ function FinancePanel({ finance, period }: { finance: NonNullable<Overview["fina
       <Glass className="p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <Chip tone="green" className="uppercase tracking-wider">Bu ay fabrika geliri · {period}</Chip>
+            <Chip tone="green" className="uppercase tracking-wider">Fabrika geliri · {period}</Chip>
             <p className="mt-3 text-[40px] font-semibold leading-none tracking-tight tabular-nums">
               {formatCurrency(finance.gelir)}
             </p>
@@ -513,19 +522,35 @@ export default function DashboardPage() {
   const { data: session } = useSession();
   const [days, setDays] = useState(30);
   const [tab, setTab] = useState<"ops" | "finance">("ops");
+  // null: sunucu verisi olan en son ayı seçer
+  const [selectedPeriod, setSelectedPeriod] = useState<Period | null>(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["dashboard-stats", "overview", days],
-    queryFn: () => fetchOverview(days),
+    queryKey: ["dashboard-stats", "overview", days, selectedPeriod?.yil, selectedPeriod?.ay],
+    queryFn: () => fetchOverview(days, selectedPeriod),
     placeholderData: (prev) => prev,
   });
+
+  const shiftMonth = (delta: number) => {
+    const base = selectedPeriod ?? data?.period;
+    if (!base) return;
+    const d = new Date(base.yil, base.ay - 1 + delta, 1);
+    setSelectedPeriod({ yil: d.getFullYear(), ay: d.getMonth() + 1 });
+  };
+  const nowDate = new Date();
+  const atCurrentMonth =
+    data?.period.yil === nowDate.getFullYear() && data?.period.ay === nowDate.getMonth() + 1;
 
   const s = data?.stats;
   const period = data ? `${MONTHS[data.period.ay - 1]} ${data.period.yil}` : "";
   const tripChange = s ? percentChange(s.tripsThisMonth, s.tripsLastMonth) : null;
   const firstName = session?.user?.name?.split(" ")[0];
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Günaydın" : hour < 18 ? "İyi günler" : "İyi akşamlar";
+  // Saat tarayıcıda hesaplanır (sunucu UTC ile farklı olur → hydration uyuşmazlığı)
+  const [greeting, setGreeting] = useState("");
+  useEffect(() => {
+    const hour = new Date().getHours();
+    setGreeting(hour < 12 ? "Günaydın" : hour < 18 ? "İyi günler" : "İyi akşamlar");
+  }, []);
 
   return (
     <div className="space-y-5">
@@ -545,22 +570,44 @@ export default function DashboardPage() {
             />
           ) : null}
         </div>
-        <p className="text-[13px] text-white/50">
-          {greeting}
-          {firstName ? (
-            <>
-              , <span className="font-semibold text-white">{firstName}</span>
-            </>
-          ) : null}
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="hidden min-h-[1.25rem] text-[13px] text-white/50 sm:block">
+            {greeting}
+            {greeting && firstName ? (
+              <>
+                , <span className="font-semibold text-white">{firstName}</span>
+              </>
+            ) : null}
+          </p>
+          <div className="glass inline-flex items-center gap-1 rounded-full p-1">
+            <button
+              onClick={() => shiftMonth(-1)}
+              aria-label="Önceki ay"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="min-w-[96px] rounded-full bg-gradient-to-r from-orange-500 to-red-500 px-3 py-1 text-center text-[11px] font-semibold text-white shadow-[0_6px_18px_-6px_rgba(255,106,26,0.7)]">
+              {period || "…"}
+            </span>
+            <button
+              onClick={() => shiftMonth(1)}
+              disabled={atCurrentMonth}
+              aria-label="Sonraki ay"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:opacity-30"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           href="/puantaj"
-          label="Bu ay sefer"
+          label="Toplam sefer"
           value={s ? s.tripsThisMonth.toLocaleString("tr-TR") : "—"}
-          sub={s ? `Geçen ay ${s.tripsLastMonth.toLocaleString("tr-TR")} sefer` : ""}
+          sub={s ? `Önceki ay ${s.tripsLastMonth.toLocaleString("tr-TR")} sefer` : ""}
           chip={tripChange != null ? { text: formatPercent(tripChange), tone: tripChange >= 0 ? "green" : "red" } : undefined}
           loading={isLoading}
         />
@@ -568,13 +615,13 @@ export default function DashboardPage() {
           href="/araclar"
           label="Aktif araç"
           value={s ? `${s.activeVehicles} / ${s.vehiclesTotal}` : "—"}
-          sub="Bu ay seferi olan araçlar"
+          sub="Bu dönemde seferi olan araçlar"
           chip={s ? { text: `${s.ownedVehicles} özmal`, tone: "violet" } : undefined}
           loading={isLoading}
         />
         <StatCard
           href="/puantaj"
-          label="Bu ayın puantajları"
+          label="Puantajlar"
           value={s ? `${s.openTimesheets + s.lockedTimesheets}` : "—"}
           sub={s ? `${s.openTimesheets} açık, ${s.lockedTimesheets} kilitli` : ""}
           chip={s && s.lockedTimesheets > 0 && s.openTimesheets === 0 ? { text: "Ay kapandı", tone: "green" } : s ? { text: "Açık", tone: "neutral" } : undefined}
