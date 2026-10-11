@@ -15,6 +15,7 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "npx tsx prisma/seed.ts",
     "db:demo-seed": "npx tsx prisma/demo-seed.ts",
+    "kurulum:hazirla": "npx tsx scripts/kurulum-hazirla.ts",
     "db:encrypt-prices": "npx tsx scripts/migrate-encrypt-prices.ts",
     "price:key": "npx tsx scripts/generate-price-key.ts",
     "db:ensure-admin": "npx tsx prisma/ensure-admin.ts",
