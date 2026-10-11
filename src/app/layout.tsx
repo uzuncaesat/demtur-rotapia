@@ -11,8 +11,8 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "UZHAN ERP — Milenyum Lite",
-  description: "Personel / Servis Taşımacılığı Yönetim Sistemi",
+  title: "Rotapia",
+  description: "Rotapia — personel servis taşımacılığı yönetim sistemi",
 };
 
 export default function RootLayout({

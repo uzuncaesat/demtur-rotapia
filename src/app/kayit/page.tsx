@@ -145,7 +145,7 @@ export default function CompanyRegisterPage() {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 shadow-xl shadow-blue-500/30 mb-4">
             <Truck className="w-8 h-8 text-white" />
           </div>
-          <h1 className="text-3xl font-bold text-white">UZHAN ERP</h1>
+          <h1 className="text-3xl font-bold text-white">Rotapia</h1>
           <p className="text-muted-foreground mt-1">Firma Kaydı</p>
         </div>
 

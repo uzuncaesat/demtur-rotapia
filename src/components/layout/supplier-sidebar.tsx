@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { RotapiaMark } from "@/components/brand/logo";
 import {
   LayoutDashboard,
   Car,
   ClipboardList,
   LogOut,
-  Truck,
   Bell,
   FileText,
   ChevronDown,
@@ -61,11 +61,9 @@ export function SupplierSidebar({ onNavigate }: SupplierSidebarProps) {
   return (
     <div className="flex h-full w-full flex-col bg-background text-foreground">
       <div className="flex items-center gap-2.5 px-4 h-14 border-b border-border">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-          <Truck className="h-4 w-4" />
-        </div>
+        <RotapiaMark className="h-9 w-9" />
         <div className="flex flex-col leading-tight">
-          <span className="text-sm font-semibold tracking-tight">UZHAN</span>
+          <span className="text-sm font-bold tracking-tight">Rotapia</span>
           <span className="text-[11px] text-muted-foreground">
             Tedarikçi Portalı
           </span>

@@ -37,7 +37,7 @@ function safeSheetName(name: string) {
 
 export async function buildWorkbook(sheets: ExcelSheet<any>[]): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "UZHAN ERP";
+  workbook.creator = "Rotapia";
   workbook.created = new Date();
 
   for (const sheet of sheets) {

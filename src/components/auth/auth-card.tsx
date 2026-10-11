@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, User } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { RotapiaLogo } from "@/components/brand/logo";
 
 type Mode = "login" | "signup";
 
@@ -339,7 +340,7 @@ function PanelContent({ mode, onSwitch }: { mode: Mode; onSwitch: () => void }) 
       </h2>
       <p className="max-w-[15rem] text-sm leading-relaxed text-white/75">
         {isLogin
-          ? "Bilgilerinizi girin ve UZHAN ERP ile yolculuğunuza başlayın."
+          ? "Bilgilerinizi girin ve Rotapia ile yolculuğunuza başlayın."
           : "Zaten üye misiniz? Bilgilerinizle giriş yapın."}
       </p>
       <div>
@@ -384,6 +385,14 @@ export function AuthCard({ registrationOpen }: { registrationOpen: boolean }) {
       <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,rgba(0,0,0,0.55)_100%)]" />
 
       {/* Kart */}
+      <div className="relative flex w-full max-w-[47rem] flex-col items-center gap-6">
+      <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, ease: EASE }}
+      >
+        <RotapiaLogo markClassName="h-10 w-10 drop-shadow-[0_10px_24px_rgba(255,90,31,0.45)]" textClassName="text-2xl" />
+      </motion.div>
       <motion.div
         initial={{ opacity: 0, y: 24, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -463,6 +472,7 @@ export function AuthCard({ registrationOpen }: { registrationOpen: boolean }) {
           </AnimatePresence>
         </div>
       </motion.div>
+      </div>
     </div>
   );
 }

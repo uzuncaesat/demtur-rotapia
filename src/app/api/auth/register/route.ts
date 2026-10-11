@@ -70,11 +70,11 @@ export async function POST(req: NextRequest) {
     // Doğrulama kodu e-posta gönder
     const emailResult = await sendEmail({
       to: validatedData.email,
-      subject: "[UZHAN ERP] E-posta Doğrulama Kodu",
+      subject: "[Rotapia] E-posta Doğrulama Kodu",
       html: `
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
           <div style="background: linear-gradient(135deg, #1e293b 0%, #334155 100%); color: white; padding: 24px; border-radius: 12px 12px 0 0; text-align: center;">
-            <h1 style="margin: 0; font-size: 20px;">UZHAN ERP</h1>
+            <h1 style="margin: 0; font-size: 20px;">Rotapia</h1>
             <p style="margin: 4px 0 0; opacity: 0.8; font-size: 13px;">E-posta Doğrulama</p>
           </div>
           <div style="border: 1px solid #e2e8f0; border-top: none; padding: 24px; border-radius: 0 0 12px 12px; text-align: center;">

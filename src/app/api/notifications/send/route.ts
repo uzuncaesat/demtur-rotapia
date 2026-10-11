@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
           for (const su of supplierUsers) {
             await sendEmail({
               to: su.email,
-              subject: `[UZHAN ERP] Rapor Hazır - ${supplier.firmaAdi}`,
+              subject: `[Rotapia] Rapor Hazır - ${supplier.firmaAdi}`,
               html: emailHtml,
             });
           }

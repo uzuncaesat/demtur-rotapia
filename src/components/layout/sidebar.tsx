@@ -14,7 +14,6 @@ import {
   LayoutDashboard,
   LogOut,
   Briefcase,
-  Truck,
   Bell,
   CreditCard,
   ChevronDown,
@@ -35,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { RotapiaMark } from "@/components/brand/logo";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface MenuItem {
@@ -151,12 +151,8 @@ export function SidebarRail() {
   return (
     <TooltipProvider delayDuration={100}>
       <div className="glass flex h-full w-[68px] flex-col items-center rounded-[28px] py-4 shadow-[0_30px_60px_-30px_rgba(0,0,0,0.9)]">
-        <Link
-          href="/"
-          aria-label="UZHAN ERP"
-          className="mb-5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[hsl(var(--background))]"
-        >
-          <Truck className="h-4 w-4" />
+        <Link href="/" aria-label="Rotapia — Genel Bakış" className="mb-5 transition-transform hover:scale-105">
+          <RotapiaMark className="h-10 w-10 drop-shadow-[0_8px_18px_rgba(255,90,31,0.45)]" />
         </Link>
 
         <nav className="scrollbar-hide flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto">
@@ -188,12 +184,10 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full w-full flex-col bg-[hsl(var(--popover))] text-foreground">
       <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
-        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-[hsl(var(--background))]">
-          <Truck className="h-4 w-4" />
-        </div>
+        <RotapiaMark className="h-9 w-9" />
         <div className="flex flex-col leading-tight">
-          <span className="text-sm font-semibold tracking-tight">UZHAN</span>
-          <span className="text-[11px] text-muted-foreground">Milenyum Lite</span>
+          <span className="text-sm font-bold tracking-tight">Rotapia</span>
+          <span className="text-[11px] text-muted-foreground">Servis yönetimi</span>
         </div>
       </div>
 
