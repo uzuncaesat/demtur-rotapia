@@ -1,0 +1,112 @@
+# Gece yedeği: her kurulumun veritabanı dökümü + evrak dosyaları, age ile şifrelenip
+# GitHub Actions artifact olarak saklanır. GitHub'da yalnızca AÇIK anahtar (YEDEK_AGE_PUBLIC_KEY)
+# durur; yedeği açan GİZLİ anahtar sizde (şifre kasası + çevrimdışı kopya).
+#
+# Kurulum başına gizli değerler (Settings → Secrets and variables → Actions → Secrets):
+#   YEDEK_<KURULUM>_DATABASE_URL   veritabanı bağlantı adresi (pooler adresi olabilir)
+#   YEDEK_<KURULUM>_BLOB_TOKEN     Vercel Blob BLOB_READ_WRITE_TOKEN (evrak yoksa boş bırakılabilir)
+# Ortak (Variables): YEDEK_AGE_PUBLIC_KEY  age açık anahtarı (age1...)
+# Yeni müşteri kurulumu: aşağıdaki matrix listesine kodunu ekleyin (BÜYÜK harf).
+# Geri yükleme: docs/internal/yedekleme.md
+
+name: Gece yedegi
+
+on:
+  schedule:
+    - cron: "0 1 * * *" # her gün 04:00 (TR)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gece-yedegi
+  cancel-in-progress: false
+
+jobs:
+  yedek:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        kurulum: [CANLI, DEMO]
+    env:
+      KURULUM: ${{ matrix.kurulum }}
+      DATABASE_URL: ${{ secrets[format('YEDEK_{0}_DATABASE_URL', matrix.kurulum)] }}
+      BLOB_READ_WRITE_TOKEN: ${{ secrets[format('YEDEK_{0}_BLOB_TOKEN', matrix.kurulum)] }}
+      AGE_RECIPIENT: ${{ vars.YEDEK_AGE_PUBLIC_KEY }}
+    steps:
+      - name: Ayarları kontrol et
+        id: ayar
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::warning::YEDEK_${KURULUM}_DATABASE_URL tanımlı değil; $KURULUM atlandı."
+            echo "atla=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$AGE_RECIPIENT" ]; then
+            echo "::error::YEDEK_AGE_PUBLIC_KEY tanımlı değil; şifresiz yedek alınmaz."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.ayar.outputs.atla != 'true'
+
+      - name: Araçları kur (pg_dump 17, age)
+        if: steps.ayar.outputs.atla != 'true'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 age
+
+      - name: Veritabanı dökümü
+        if: steps.ayar.outputs.atla != 'true'
+        run: |
+          mkdir -p yedek
+          # Döküm için doğrudan (pooler olmayan) bağlantı
+          DIRECT_URL="${DATABASE_URL/-pooler./.}"
+          /usr/lib/postgresql/17/bin/pg_dump --format=custom --no-owner --no-privileges \
+            --file yedek/veritabani.dump "$DIRECT_URL"
+          {
+            echo "kurulum: $KURULUM"
+            echo "tarih (UTC): $(date -u +%FT%TZ)"
+            echo "pg_dump: $(/usr/lib/postgresql/17/bin/pg_dump --version)"
+            echo "veritabani.dump: $(du -h yedek/veritabani.dump | cut -f1)"
+            echo "NOT: fiyat alanları kurulumun PRICE_ENCRYPTION_KEY anahtarıyla şifrelidir."
+          } > yedek/BILGI.txt
+          cat yedek/BILGI.txt
+
+      - uses: actions/setup-node@v4
+        if: steps.ayar.outputs.atla != 'true' && env.BLOB_READ_WRITE_TOKEN != ''
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Evrak dosyaları
+        if: steps.ayar.outputs.atla != 'true' && env.BLOB_READ_WRITE_TOKEN != ''
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx tsx scripts/yedek-blob.ts yedek/evraklar
+
+      - name: Şifrele
+        if: steps.ayar.outputs.atla != 'true'
+        id: sifrele
+        run: |
+          DOSYA="rotapia-${KURULUM,,}-$(date -u +%Y-%m-%d).tar.gz.age"
+          tar -czf - -C yedek . | age -r "$AGE_RECIPIENT" -o "$DOSYA"
+          rm -rf yedek
+          ls -lh "$DOSYA"
+          echo "dosya=$DOSYA" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.ayar.outputs.atla != 'true'
+        with:
+          name: ${{ steps.sifrele.outputs.dosya }}
+          path: ${{ steps.sifrele.outputs.dosya }}
+          retention-days: 30
+          compression-level: 0 # zaten sıkıştırılmış + şifreli
+          if-no-files-found: error
