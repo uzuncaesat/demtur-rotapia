@@ -260,7 +260,7 @@ export default function CompanyRegisterPage() {
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="En az 6 karakter"
+                  placeholder="En az 10 karakter, harf ve rakam"
                   className="bg-white/5 border-white/10 text-white placeholder:text-white/30"
                 />
               </div>

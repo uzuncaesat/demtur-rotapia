@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { randomInt } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { isRegistrationOpen } from "@/lib/registration";
 import { sendEmail } from "@/lib/email";
@@ -33,12 +34,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, alreadyVerified: true });
     }
 
-    const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const verificationCode = randomInt(100000, 1000000).toString();
     const verificationExpires = new Date(Date.now() + 15 * 60 * 1000);
 
     await prisma.user.update({
       where: { id: user.id },
-      data: { verificationCode, verificationExpires },
+      data: { verificationCode, verificationExpires, verificationAttempts: 0 },
     });
 
     const emailResult = await sendEmail({

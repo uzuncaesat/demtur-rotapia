@@ -164,7 +164,7 @@ export default function SupplierDetailPage() {
                     <Input
                       id="portal-password"
                       type="password"
-                      placeholder="En az 6 karakter"
+                      placeholder="En az 10 karakter, harf ve rakam"
                       value={portalPassword}
                       onChange={(e) => setPortalPassword(e.target.value)}
                       required

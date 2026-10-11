@@ -55,6 +55,11 @@ model User {
   emailVerified Boolean @default(false)
   verificationCode String?
   verificationExpires DateTime?
+  verificationAttempts Int @default(0) // Hatalı doğrulama kodu denemesi; 5'te kod geçersiz olur
+
+  // Giriş kilidi: art arda hatalı şifre denemesi sayısı ve kilit bitiş zamanı
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   

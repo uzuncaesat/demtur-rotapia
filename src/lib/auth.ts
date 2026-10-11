@@ -3,6 +3,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { UserRole } from "@/types/next-auth";
+import { ACCOUNT_LOCKED_ERROR, isAccountLocked, stateAfterFailedLogin } from "@/lib/login-lockout";
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -19,11 +20,16 @@ export const authOptions: NextAuthOptions = {
 
         const user = await prisma.user.findUnique({
           where: { email: credentials.email },
-          select: { id: true, email: true, name: true, password: true, role: true, supplierId: true, organizationId: true, emailVerified: true, verificationCode: true },
+          select: { id: true, email: true, name: true, password: true, role: true, supplierId: true, organizationId: true, emailVerified: true, verificationCode: true, failedLoginAttempts: true, lockedUntil: true },
         });
 
         if (!user) {
           return null;
+        }
+
+        // Art arda hatalı denemeden sonra hesap geçici olarak kilitli (brute-force koruması)
+        if (isAccountLocked(user.lockedUntil)) {
+          throw new Error(ACCOUNT_LOCKED_ERROR);
         }
 
         // Sadece e-posta doğrulama akışından geçen (verificationCode alanı dolu) ama henüz doğrulamamış kullanıcıları engelle
@@ -38,7 +44,18 @@ export const authOptions: NextAuthOptions = {
         );
 
         if (!isPasswordValid) {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: stateAfterFailedLogin(user.failedLoginAttempts),
+          });
           return null;
+        }
+
+        if (user.failedLoginAttempts > 0 || user.lockedUntil) {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { failedLoginAttempts: 0, lockedUntil: null },
+          });
         }
 
         return {

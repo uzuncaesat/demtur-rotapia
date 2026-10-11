@@ -96,7 +96,9 @@ function LoginForm({ onSwitch, notice }: { onSwitch: () => void; notice: string 
         password: form.get("password") as string,
         redirect: false,
       });
-      if (result?.error) {
+      if (result?.error === "ACCOUNT_LOCKED") {
+        setError("Çok fazla hatalı deneme yapıldı. Hesap 15 dakika kilitlendi, daha sonra tekrar deneyin.");
+      } else if (result?.error) {
         setError("E-posta veya şifre hatalı");
       } else {
         router.push("/");
@@ -291,10 +293,10 @@ function SignupForm({
           icon={Lock}
           name="password"
           type="password"
-          placeholder="Şifre oluşturun"
+          placeholder="Şifre (en az 10 karakter, harf ve rakam)"
           autoComplete="new-password"
           required
-          minLength={6}
+          minLength={10}
         />
       </div>
       {error ? <Message kind="error">{error}</Message> : null}

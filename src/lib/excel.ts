@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { NextResponse } from "next/server";
+import { contentDisposition } from "@/lib/http";
 
 // Sunucu tarafında .xlsx üretimi (exceljs). Para hücreleri sayı olarak yazılır,
 // Excel'de TL formatıyla görünür; böylece kullanıcı toplama/filtreleme yapabilir.
@@ -94,12 +95,10 @@ export async function buildWorkbook(sheets: ExcelSheet<any>[]): Promise<Buffer> 
 }
 
 export function xlsxResponse(buffer: Buffer, fileName: string) {
-  // Türkçe karakterli dosya adları için RFC 5987 + ASCII yedek
-  const ascii = fileName.normalize("NFD").replace(/[^\x20-\x7E]/g, "").replace(/["\\]/g, "");
   return new NextResponse(new Uint8Array(buffer), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+      "Content-Disposition": contentDisposition("attachment", fileName),
       "Cache-Control": "no-store",
     },
   });

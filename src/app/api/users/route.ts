@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { passwordSchema } from "@/lib/validations/password";
 import { requireAdminAuth, getOrgFilter, getOrgId } from "@/lib/api-auth";
 import { logAudit } from "@/lib/audit";
 
@@ -12,7 +13,7 @@ const ALLOWED_ROLES = ["USER", "MANAGER", "ADMIN"] as const;
 const createUserSchema = z.object({
   name: z.string().min(2, "İsim en az 2 karakter olmalıdır"),
   email: z.string().email("Geçerli bir e-posta adresi giriniz"),
-  password: z.string().min(6, "Şifre en az 6 karakter olmalıdır"),
+  password: passwordSchema,
   role: z.enum(ALLOWED_ROLES, {
     errorMap: () => ({ message: "Geçersiz rol. USER, MANAGER veya ADMIN olmalı." }),
   }),
@@ -32,6 +33,7 @@ export async function GET() {
         name: true,
         role: true,
         createdAt: true,
+        lockedUntil: true,
       },
       orderBy: { createdAt: "desc" },
     });

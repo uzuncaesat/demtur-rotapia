@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { MAX_VERIFICATION_ATTEMPTS } from "@/lib/login-lockout";
 import { isRegistrationOpen } from "@/lib/registration";
 import { z } from "zod";
 
@@ -24,6 +25,7 @@ export async function POST(req: NextRequest) {
         emailVerified: true,
         verificationCode: true,
         verificationExpires: true,
+        verificationAttempts: true,
       },
     });
 
@@ -53,8 +55,22 @@ export async function POST(req: NextRequest) {
     }
 
     if (user.verificationCode !== code) {
+      // Brute-force koruması: art arda hatalı denemede kod geçersiz olur, yeni kod istenmeli
+      const attempts = user.verificationAttempts + 1;
+      const exhausted = attempts >= MAX_VERIFICATION_ATTEMPTS;
+      await prisma.user.update({
+        where: { id: user.id },
+        data: exhausted
+          ? // Kodu silmek yerine süresini doldur: kod alanı dolu kaldıkça doğrulanmamış hesap giriş yapamaz
+            { verificationAttempts: 0, verificationExpires: new Date(0) }
+          : { verificationAttempts: attempts },
+      });
       return NextResponse.json(
-        { error: "Geçersiz doğrulama kodu" },
+        {
+          error: exhausted
+            ? "Çok fazla hatalı deneme. Kod geçersiz oldu, lütfen yeni kod isteyin."
+            : "Geçersiz doğrulama kodu",
+        },
         { status: 400 }
       );
     }
@@ -66,6 +82,7 @@ export async function POST(req: NextRequest) {
         emailVerified: true,
         verificationCode: null,
         verificationExpires: null,
+        verificationAttempts: 0,
       },
     });
 

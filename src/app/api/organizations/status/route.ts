@@ -11,13 +11,8 @@ export async function GET() {
 
     const orgId = session!.user.organizationId;
     if (!orgId) {
-      return NextResponse.json({
-        isActive: true,
-        isTrialExpired: false,
-        plan: "enterprise",
-        daysRemaining: null,
-        planDetails: PLAN_DEFINITIONS.enterprise,
-      });
+      // Organizasyonsuz kullanıcıya plan ayrıcalığı verme (eskiden "enterprise" dönüyordu)
+      return NextResponse.json({ error: "Organizasyon kaydı bulunamadı" }, { status: 403 });
     }
 
     const status = await checkOrganizationStatus(orgId);

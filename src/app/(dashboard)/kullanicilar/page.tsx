@@ -38,6 +38,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -52,7 +53,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { canManageUsers } from "@/lib/auth";
 import { formatDate } from "@/lib/utils";
-import { MoreHorizontal, Trash2, UserCog } from "lucide-react";
+import { KeyRound, Lock, MoreHorizontal, Trash2, Unlock, UserCog } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 
@@ -62,6 +63,38 @@ interface User {
   name: string;
   role: string;
   createdAt: string;
+  lockedUntil: string | null;
+}
+
+async function userSecurityAction(id: string, body: { action: "unlock" } | { action: "reset-password"; password: string }) {
+  const res = await fetch(`/api/users/${id}/security`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error || "İşlem başarısız");
+  return data;
+}
+
+// Şifre politikasına uyan rastgele şifre (12 karakter, harf + rakam garantili)
+function generatePassword() {
+  const letters = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ";
+  const digits = "23456789";
+  const all = letters + digits;
+  const random = new Uint32Array(12);
+  crypto.getRandomValues(random);
+  const chars = Array.from(random, (n, i) =>
+    i === 0 ? letters[n % letters.length] : i === 1 ? digits[n % digits.length] : all[n % all.length]
+  );
+  // İlk iki karakteri karıştır ki desen tahmin edilemesin
+  const swap = random[11] % chars.length;
+  [chars[0], chars[swap]] = [chars[swap], chars[0]];
+  return chars.join("");
+}
+
+function isLocked(user: User) {
+  return Boolean(user.lockedUntil && new Date(user.lockedUntil) > new Date());
 }
 
 async function fetchUsers(): Promise<User[]> {
@@ -129,6 +162,8 @@ export default function UsersPage() {
     role: "USER",
   };
   const [form, setForm] = useState<CreateUserInput>(emptyForm);
+  const [resetTarget, setResetTarget] = useState<User | null>(null);
+  const [newPassword, setNewPassword] = useState("");
 
   const canAccess = canManageUsers(session?.user?.role);
 
@@ -179,6 +214,24 @@ export default function UsersPage() {
         description: error.message,
         variant: "destructive",
       });
+    },
+  });
+
+  const securityMutation = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: Parameters<typeof userSecurityAction>[1] }) =>
+      userSecurityAction(id, body),
+    onSuccess: (_data, { body }) => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      if (body.action === "reset-password") {
+        toast({ title: "Şifre sıfırlandı", description: "Yeni şifreyi kullanıcıya güvenli bir yolla iletin." });
+        setResetTarget(null);
+        setNewPassword("");
+      } else {
+        toast({ title: "Giriş kilidi açıldı" });
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: "Hata", description: error.message, variant: "destructive" });
     },
   });
 
@@ -273,7 +326,16 @@ export default function UsersPage() {
               ) : (
                 users?.map((user) => (
                   <TableRow key={user.id}>
-                    <TableCell className="font-medium">{user.name}</TableCell>
+                    <TableCell className="font-medium">
+                      <span className="inline-flex items-center gap-2">
+                        {user.name}
+                        {isLocked(user) ? (
+                          <Badge variant="warning" className="gap-1" title="Art arda hatalı şifre denemesi">
+                            <Lock className="h-3 w-3" /> Kilitli
+                          </Badge>
+                        ) : null}
+                      </span>
+                    </TableCell>
                     <TableCell className="text-muted-foreground">
                       {user.email}
                     </TableCell>
@@ -309,22 +371,37 @@ export default function UsersPage() {
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8"
-                            disabled={session?.user?.id === user.id}
-                          >
+                          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="İşlemler">
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem
-                            onClick={() => setDeleteId(user.id)}
-                            className="text-destructive focus:text-destructive"
+                            onClick={() => {
+                              setNewPassword("");
+                              setResetTarget(user);
+                            }}
                           >
-                            <Trash2 className="text-destructive" /> Sil
+                            <KeyRound /> Şifre sıfırla
                           </DropdownMenuItem>
+                          {isLocked(user) ? (
+                            <DropdownMenuItem
+                              onClick={() => securityMutation.mutate({ id: user.id, body: { action: "unlock" } })}
+                            >
+                              <Unlock /> Kilidi aç
+                            </DropdownMenuItem>
+                          ) : null}
+                          {session?.user?.id !== user.id ? (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onClick={() => setDeleteId(user.id)}
+                                className="text-destructive focus:text-destructive"
+                              >
+                                <Trash2 className="text-destructive" /> Sil
+                              </DropdownMenuItem>
+                            </>
+                          ) : null}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -380,9 +457,9 @@ export default function UsersPage() {
                 type="password"
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
-                placeholder="En az 6 karakter"
+                placeholder="En az 10 karakter, harf ve rakam"
                 required
-                minLength={6}
+                minLength={10}
               />
             </div>
             <div className="space-y-2">
@@ -411,6 +488,57 @@ export default function UsersPage() {
               </Button>
               <Button type="submit" disabled={createMutation.isPending}>
                 {createMutation.isPending ? "Oluşturuluyor…" : "Oluştur"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!resetTarget} onOpenChange={(open) => !open && setResetTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Şifre sıfırla</DialogTitle>
+            <DialogDescription>
+              {resetTarget?.name} ({resetTarget?.email}) için yeni şifre belirleyin. Hesabın giriş kilidi de
+              açılır. Yeni şifreyi kullanıcıya güvenli bir yolla iletin.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!resetTarget) return;
+              securityMutation.mutate({
+                id: resetTarget.id,
+                body: { action: "reset-password", password: newPassword },
+              });
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="new-password" className="text-xs font-medium">
+                Yeni şifre
+              </Label>
+              <div className="flex gap-2">
+                <Input
+                  id="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="En az 10 karakter, harf ve rakam"
+                  minLength={10}
+                  autoComplete="new-password"
+                  required
+                />
+                <Button type="button" variant="outline" onClick={() => setNewPassword(generatePassword())}>
+                  Rastgele
+                </Button>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setResetTarget(null)}>
+                İptal
+              </Button>
+              <Button type="submit" disabled={securityMutation.isPending}>
+                {securityMutation.isPending ? "Kaydediliyor…" : "Şifreyi sıfırla"}
               </Button>
             </DialogFooter>
           </form>

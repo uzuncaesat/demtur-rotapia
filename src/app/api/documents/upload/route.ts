@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { saveFile } from "@/lib/storage";
 import { requireAuth } from "@/lib/api-auth";
+import { isPdfBuffer } from "@/lib/http";
 
 export const runtime = "nodejs";
 
@@ -64,6 +65,11 @@ export async function POST(req: NextRequest) {
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
+    // Tarayıcının bildirdiği türe güvenme: içerik gerçekten PDF mi?
+    if (!isPdfBuffer(buffer)) {
+      return NextResponse.json({ error: "Dosya geçerli bir PDF değil" }, { status: 400 });
+    }
+
     const isProd = process.env.NODE_ENV === "production";
     const hasBlobToken =
       typeof process.env.BLOB_READ_WRITE_TOKEN === "string" &&
@@ -108,7 +114,7 @@ export async function POST(req: NextRequest) {
           title,
           fileName: file.name,
           fileSize: file.size,
-          mimeType: file.type,
+          mimeType: "application/pdf",
           storagePath,
           validFrom: validFrom ? new Date(validFrom) : null,
           validTo: validTo ? new Date(validTo) : null,

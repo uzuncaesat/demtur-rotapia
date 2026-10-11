@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdminAuth, getOrgId, handleOrgError } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { passwordSchema } from "@/lib/validations/password";
 
 // POST - Tedarikçi için portal hesabı oluştur
 export async function POST(
@@ -23,6 +24,11 @@ export async function POST(
         { error: "Email ve şifre gereklidir" },
         { status: 400 }
       );
+    }
+
+    const passwordCheck = passwordSchema.safeParse(password);
+    if (!passwordCheck.success) {
+      return NextResponse.json({ error: passwordCheck.error.errors[0].message }, { status: 400 });
     }
 
     // Tedarikçi var mı kontrol

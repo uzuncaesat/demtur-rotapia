@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getFile } from "@/lib/storage";
 import { requireAuth } from "@/lib/api-auth";
+import { contentDisposition } from "@/lib/http";
 
 export const runtime = "nodejs";
 
@@ -44,16 +45,17 @@ export async function GET(
 
     return new NextResponse(new Uint8Array(fileBuffer), {
       headers: {
-        "Content-Type": document.mimeType,
-        "Content-Disposition": `inline; filename="${document.fileName}"`,
+        // Yalnızca PDF kabul edildiği için tür sabit; nosniff ile tarayıcı içeriği tahmin etmez
+        "Content-Type": "application/pdf",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": contentDisposition("inline", document.fileName),
         "Content-Length": document.fileSize.toString(),
       },
     });
   } catch (error) {
     console.error("Document preview error:", error);
-    const message = error instanceof Error ? error.message : "Bilinmeyen hata";
     return NextResponse.json(
-      { error: `Dosya önizlenemedi: ${message}` },
+      { error: "Dosya önizlenemedi" },
       { status: 500 }
     );
   }
