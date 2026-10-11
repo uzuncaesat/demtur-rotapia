@@ -35,7 +35,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { RotapiaMark } from "@/components/brand/logo";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface MenuItem {
   href: string;
@@ -120,61 +119,87 @@ function UserMenu({
   );
 }
 
-function RailLink({ item, active }: { item: MenuItem; active: boolean }) {
+// Şerit üzerine gelince (ya da klavyeyle odaklanınca) genişler; etiketler kayarak belirir
+const RAIL_LABEL =
+  "whitespace-nowrap opacity-0 -translate-x-2 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/rail:translate-x-0 group-hover/rail:opacity-100 group-focus-within/rail:translate-x-0 group-focus-within/rail:opacity-100";
+
+function RailLink({ item, active, index }: { item: MenuItem; active: boolean; index: number }) {
   const Icon = item.icon;
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Link
-          href={item.href}
-          aria-label={item.label}
-          className={cn(
-            "flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-200",
-            active
-              ? "border border-white/15 bg-white/[0.09] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_18px_-6px_rgba(0,0,0,0.9)]"
-              : "text-white/55 hover:bg-white/[0.05] hover:text-white"
-          )}
-        >
-          <Icon className="h-[18px] w-[18px]" />
-        </Link>
-      </TooltipTrigger>
-      <TooltipContent side="right" sideOffset={10}>
+    <Link
+      href={item.href}
+      aria-label={item.label}
+      className={cn(
+        "flex h-10 w-full items-center gap-3 rounded-xl px-[11px] transition-colors duration-200",
+        active
+          ? "border border-white/15 bg-white/[0.09] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_18px_-6px_rgba(0,0,0,0.9)]"
+          : "border border-transparent text-white/55 hover:bg-white/[0.06] hover:text-white"
+      )}
+    >
+      <Icon className="h-[18px] w-[18px] shrink-0" />
+      <span
+        className={cn(RAIL_LABEL, "text-[13px] font-medium")}
+        // Etiketler sırayla belirsin (kısa kademeli gecikme)
+        style={{ transitionDelay: `${Math.min(index, 12) * 18}ms` }}
+      >
         {item.label}
-      </TooltipContent>
-    </Tooltip>
+      </span>
+    </Link>
   );
 }
 
-/** Masaüstü: dar cam ikon şeridi (etiketler tooltip'te) */
+/** Masaüstü: dar cam ikon şeridi; üzerine gelince etiketlerle genişler (içeriğin üzerine biner) */
 export function SidebarRail() {
-  const { items, isActive, initial } = useMenu();
+  const { session, items, isActive, initial, displayName } = useMenu();
   return (
-    <TooltipProvider delayDuration={100}>
-      <div className="glass flex h-full w-[68px] flex-col items-center rounded-[28px] py-4 shadow-[0_30px_60px_-30px_rgba(0,0,0,0.9)]">
-        <Link href="/" aria-label="Rotapia — Genel Bakış" className="mb-5 transition-transform hover:scale-105">
-          <RotapiaMark className="h-10 w-10 drop-shadow-[0_8px_18px_rgba(255,90,31,0.45)]" />
+    <div className="relative h-full w-[68px] shrink-0">
+      <div
+        className={cn(
+          "group/rail glass absolute inset-y-0 left-0 z-40 flex w-[68px] flex-col overflow-hidden rounded-[28px] px-[14px] py-4",
+          "shadow-[0_30px_60px_-30px_rgba(0,0,0,0.9)] transition-[width,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          "hover:w-[236px] hover:bg-[rgba(14,14,20,0.82)] hover:shadow-[0_40px_80px_-20px_rgba(0,0,0,0.95)]",
+          "focus-within:w-[236px] focus-within:bg-[rgba(14,14,20,0.82)]"
+        )}
+      >
+        <Link href="/" aria-label="Rotapia — Genel Bakış" className="mb-5 flex items-center gap-3 pl-0">
+          <RotapiaMark className="h-10 w-10 shrink-0 drop-shadow-[0_8px_18px_rgba(255,90,31,0.45)]" />
+          <span className={cn(RAIL_LABEL, "flex flex-col leading-tight")}>
+            <span className="text-[15px] font-bold tracking-tight text-white">Rotapia</span>
+            <span className="text-[11px] text-white/45">Servis yönetimi</span>
+          </span>
         </Link>
 
-        <nav className="scrollbar-hide flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto">
-          {items.map((item) => (
-            <RailLink key={item.href} item={item} active={isActive(item.href)} />
+        <nav className="scrollbar-hide flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden">
+          {items.map((item, i) => (
+            <RailLink key={item.href} item={item} active={isActive(item.href)} index={i} />
           ))}
         </nav>
 
-        <div className="mt-4 flex flex-col items-center gap-2">
-          <RailLink item={notificationsItem} active={isActive(notificationsItem.href)} />
+        <div className="mt-4 flex flex-col gap-2">
+          <RailLink item={notificationsItem} active={isActive(notificationsItem.href)} index={items.length} />
           <UserMenu side="right" align="end">
-            <button aria-label="Hesap menüsü" className="rounded-full ring-2 ring-orange-500/70 ring-offset-2 ring-offset-transparent">
-              <Avatar className="h-8 w-8">
-                <AvatarFallback className="bg-gradient-to-br from-orange-500 to-amber-400 text-xs font-bold text-black">
-                  {initial}
-                </AvatarFallback>
-              </Avatar>
+            <button
+              aria-label="Hesap menüsü"
+              className="flex w-full items-center gap-3 rounded-xl px-[4px] py-1 text-left transition-colors hover:bg-white/[0.06]"
+            >
+              <span className="shrink-0 rounded-full ring-2 ring-orange-500/70 ring-offset-2 ring-offset-transparent">
+                <Avatar className="h-8 w-8">
+                  <AvatarFallback className="bg-gradient-to-br from-orange-500 to-amber-400 text-xs font-bold text-black">
+                    {initial}
+                  </AvatarFallback>
+                </Avatar>
+              </span>
+              <span className={cn(RAIL_LABEL, "min-w-0 leading-tight")}>
+                <span className="block truncate text-[13px] font-semibold text-white">{displayName}</span>
+                <span className="block text-[11px] text-white/45">
+                  {roleLabel(session?.user?.role as string | undefined)}
+                </span>
+              </span>
             </button>
           </UserMenu>
         </div>
       </div>
-    </TooltipProvider>
+    </div>
   );
 }
 
