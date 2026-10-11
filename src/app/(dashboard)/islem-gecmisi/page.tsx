@@ -194,7 +194,7 @@ function AuditLogContent() {
         />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-lg border border-border bg-card">
+          <div className="overflow-x-auto glass rounded-[22px]">
             <Table>
               <TableHeader>
                 <TableRow>

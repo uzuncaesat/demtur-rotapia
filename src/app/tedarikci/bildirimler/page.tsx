@@ -128,7 +128,7 @@ export default function SupplierNotificationsPage() {
         ) : null}
       </div>
 
-      <div className="rounded-lg border border-border bg-card">
+      <div className="glass rounded-[22px]">
         {isLoading ? (
           <div className="space-y-3 p-4">
             {Array.from({ length: 4 }).map((_, i) => (

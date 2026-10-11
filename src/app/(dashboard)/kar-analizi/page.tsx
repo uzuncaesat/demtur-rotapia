@@ -100,7 +100,7 @@ function MissingBadge({ count }: { count: number }) {
 
 function ProjectTable({ rows }: { rows: MarginProjectRow[] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+    <div className="overflow-x-auto glass rounded-[22px]">
       <Table>
         <TableHeader>
           <TableRow>
@@ -136,7 +136,7 @@ function ProjectTable({ rows }: { rows: MarginProjectRow[] }) {
 
 function VehicleTable({ rows }: { rows: MarginVehicleRow[] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+    <div className="overflow-x-auto glass rounded-[22px]">
       <Table>
         <TableHeader>
           <TableRow>
@@ -285,7 +285,7 @@ export default function MarginPage() {
           ) : null}
 
           {isLoading ? (
-            <div className="overflow-hidden rounded-lg border border-border bg-card">
+            <div className="overflow-hidden glass rounded-[22px]">
               <Table>
                 <TableBody>
                   <TableSkeleton columns={6} />

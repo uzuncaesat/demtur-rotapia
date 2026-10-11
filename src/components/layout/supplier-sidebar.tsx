@@ -59,7 +59,7 @@ export function SupplierSidebar({ onNavigate }: SupplierSidebarProps) {
     session?.user?.name || session?.user?.email?.split("@")[0] || "Tedarikçi";
 
   return (
-    <div className="flex h-full w-full flex-col bg-background text-foreground">
+    <div className="flex h-full w-full flex-col text-foreground">
       <div className="flex items-center gap-2.5 px-4 h-14 border-b border-border">
         <RotapiaMark className="h-9 w-9" />
         <div className="flex flex-col leading-tight">
@@ -89,14 +89,14 @@ export function SupplierSidebar({ onNavigate }: SupplierSidebarProps) {
                 href={item.href}
                 onClick={onNavigate}
                 className={cn(
-                  "relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors",
+                  "relative flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm transition-colors",
                   isActive
-                    ? "bg-muted text-foreground font-medium"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    ? "border border-white/10 bg-white/[0.09] font-medium text-white"
+                    : "border border-transparent text-white/60 hover:bg-white/[0.06] hover:text-white"
                 )}
               >
                 {isActive ? (
-                  <span className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-r bg-primary" />
+                  <span className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-r bg-orange-500" />
                 ) : null}
                 <Icon
                   className={cn(
@@ -114,7 +114,7 @@ export function SupplierSidebar({ onNavigate }: SupplierSidebarProps) {
       <div className="border-t border-border p-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted">
+            <button className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-white/[0.06]">
               <Avatar className="h-8 w-8">
                 <AvatarFallback className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold">
                   {initial}

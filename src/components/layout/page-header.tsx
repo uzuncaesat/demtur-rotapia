@@ -33,7 +33,7 @@ export function PageHeader({
   return (
     <div className={cn("mb-6 flex flex-col gap-3", className)}>
       {breadcrumbs && breadcrumbs.length > 0 ? (
-        <nav className="flex items-center gap-1 text-xs text-muted-foreground">
+        <nav className="flex items-center gap-1 text-[11px] text-white/40">
           {breadcrumbs.map((crumb, idx) => (
             <div key={idx} className="flex items-center gap-1">
               {crumb.href ? (
@@ -56,11 +56,11 @@ export function PageHeader({
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">
+          <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-foreground">
             {title}
           </h1>
           {description ? (
-            <p className="text-sm text-muted-foreground">{description}</p>
+            <p className="text-[13px] text-white/50">{description}</p>
           ) : null}
         </div>
         {action

@@ -4,27 +4,27 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all duration-150 disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-1 focus-visible:ring-offset-background [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 active:scale-[0.98]",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-all duration-200 disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-1 focus-visible:ring-offset-background [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 active:scale-[0.98]",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
+          "bg-white text-black shadow-[0_8px_24px_-12px_rgba(255,255,255,0.45)] hover:bg-white/90 hover:shadow-[0_10px_30px_-10px_rgba(255,255,255,0.55)]",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90",
+          "bg-red-500/90 text-white shadow-[0_8px_24px_-12px_rgba(239,68,68,0.6)] hover:bg-red-500",
         outline:
-          "border border-border bg-background shadow-xs hover:bg-muted hover:text-foreground",
+          "border border-white/10 bg-white/[0.04] text-foreground backdrop-blur-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:border-white/20 hover:bg-white/[0.08]",
         secondary:
-          "bg-muted text-foreground hover:bg-muted/70",
+          "bg-white/[0.08] text-foreground hover:bg-white/[0.12]",
         ghost:
-          "hover:bg-muted hover:text-foreground",
+          "hover:bg-white/[0.06] hover:text-foreground",
         link:
           "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-9 px-3.5",
-        sm: "h-8 px-3 text-xs",
-        lg: "h-10 px-5",
+        default: "h-9 px-4",
+        sm: "h-8 px-3.5 text-xs",
+        lg: "h-11 px-6",
         icon: "h-9 w-9",
       },
     },

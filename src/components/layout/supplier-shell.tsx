@@ -11,10 +11,10 @@ export function SupplierShell({ children }: { children: React.ReactNode }) {
   const { open, setOpen } = useSidebar();
 
   return (
-    <div className="flex h-screen bg-background">
+    <div className="app-glow flex h-screen">
       {open && (
         <div
-          className="fixed inset-0 z-40 bg-background/60 backdrop-blur-sm md:hidden"
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden"
           onClick={() => setOpen(false)}
           aria-hidden="true"
         />
@@ -22,7 +22,7 @@ export function SupplierShell({ children }: { children: React.ReactNode }) {
 
       <aside
         className={`
-          fixed md:relative inset-y-0 left-0 z-50 flex w-60 flex-col border-r border-border bg-background
+          fixed md:relative inset-y-0 left-0 z-50 flex w-60 flex-col border-r border-white/[0.06] bg-[hsl(var(--popover))] md:bg-white/[0.02] md:backdrop-blur-xl
           transform transition-transform duration-200 ease-out
           md:translate-x-0
           ${open ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
@@ -32,7 +32,7 @@ export function SupplierShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex flex-1 min-w-0 flex-col">
-        <header className="md:hidden flex h-14 items-center justify-between gap-2 border-b border-border bg-background px-4">
+        <header className="md:hidden flex h-14 items-center justify-between gap-2 border-b border-border bg-black/30 px-4 backdrop-blur-xl">
           <Button
             variant="ghost"
             size="icon"

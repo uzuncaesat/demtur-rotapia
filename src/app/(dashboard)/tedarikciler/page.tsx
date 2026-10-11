@@ -111,7 +111,7 @@ export default function SuppliersPage() {
           }
         />
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <div className="overflow-hidden glass rounded-[22px]">
           <Table>
             <TableHeader>
               <TableRow>

@@ -129,7 +129,7 @@ export default function NotificationsPage() {
         }
       />
 
-      <div className="rounded-lg border border-border bg-card">
+      <div className="glass rounded-[22px]">
         {isLoading ? (
           <div className="p-4 space-y-3">
             {Array.from({ length: 4 }).map((_, i) => (
