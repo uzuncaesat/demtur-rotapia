@@ -1,240 +1,630 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
-import {
-  Building2,
-  Car,
-  Users,
-  FolderKanban,
-  Route,
-  ClipboardList,
-  ArrowUpRight,
-  FileText,
-  Calculator,
+  ArrowRight,
+  Check,
+  Lock,
+  Pencil,
   Plus,
+  Trash2,
+  TrendingUp,
+  Unlock,
   type LucideIcon,
 } from "lucide-react";
-import Link from "next/link";
+import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { TrialBanner } from "@/components/subscription/trial-banner";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Button } from "@/components/ui/button";
-import { Area, AreaChart, ResponsiveContainer, Tooltip } from "recharts";
+import { cn, formatCurrency } from "@/lib/utils";
 
-interface DashboardStats {
-  projects: number;
-  suppliers: number;
-  vehicles: number;
-  drivers: number;
-  routes: number;
-  timesheets: number;
-  trend?: { date: string; value: number }[];
-  totalTrips?: number;
+interface Overview {
+  period: { yil: number; ay: number };
+  stats: {
+    tripsThisMonth: number;
+    tripsLastMonth: number;
+    activeVehicles: number;
+    vehiclesTotal: number;
+    ownedVehicles: number;
+    openTimesheets: number;
+    lockedTimesheets: number;
+    expiring30: number;
+    expiring7: number;
+  };
+  trend: {
+    days: number;
+    points: { date: string; current: number; previous: number }[];
+    currentTotal: number;
+    previousTotal: number;
+  };
+  projectShare: { ad: string; sefer: number; oran: number }[];
+  timesheets: {
+    id: string;
+    proje: string;
+    plaka: string;
+    tedarikci: string;
+    sefer: number;
+    tutar: number;
+    kilitli: boolean;
+  }[];
+  finance: null | {
+    gelir: number;
+    tedarikciGideri: number;
+    ozmalGider: number;
+    kar: number;
+    marj: number | null;
+    eksikFabrikaFiyati: number;
+    activity: { id: string; action: string; entity: string; summary: string; userName: string; createdAt: string }[];
+  };
 }
 
-async function fetchDashboardStats(): Promise<DashboardStats> {
-  const res = await fetch("/api/dashboard/stats", { cache: "no-store" });
-  if (!res.ok) throw new Error("İstatistikler yüklenemedi");
-  return res.json();
+const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const ORANGE = "#ff6a1a";
+const VIOLET = "#8b7bff";
+const SHARE_COLORS = ["#ff8a1f", "#ec4899", "#38bdf8", "#22c55e", "#a78bfa"];
+
+async function fetchOverview(days: number): Promise<Overview> {
+  const res = await fetch(`/api/dashboard/overview?days=${days}`, { cache: "no-store" });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error || "Veriler yüklenemedi");
+  return body;
 }
 
-interface StatCardProps {
+function percentChange(current: number, previous: number): number | null {
+  if (previous === 0) return current > 0 ? 100 : null;
+  return ((current - previous) / previous) * 100;
+}
+
+function formatPercent(value: number) {
+  return `${value > 0 ? "+" : ""}${value.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}%`;
+}
+
+/* ---------- Küçük yapı taşları ---------- */
+
+function Glass({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <div
+      className={cn(
+        "glass rounded-[22px] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_30px_60px_-35px_rgba(0,0,0,0.9)]",
+        className
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+type ChipTone = "green" | "orange" | "red" | "violet" | "neutral";
+const CHIP_TONES: Record<ChipTone, string> = {
+  green: "bg-emerald-500/15 text-emerald-400",
+  orange: "bg-orange-500/15 text-orange-400",
+  red: "bg-red-500/15 text-red-400",
+  violet: "bg-violet-500/15 text-violet-300",
+  neutral: "bg-white/[0.07] text-white/60",
+};
+
+function Chip({ tone = "neutral", className, children }: { tone?: ChipTone; className?: string; children: React.ReactNode }) {
+  return (
+    <span className={cn("inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold", CHIP_TONES[tone], className)}>
+      {children}
+    </span>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  sub,
+  chip,
+  loading,
+  href,
+}: {
   label: string;
-  value: number;
-  icon: LucideIcon;
-  href: string;
+  value: string;
+  sub: string;
+  chip?: { text: string; tone: ChipTone };
   loading?: boolean;
-}
-
-function StatCard({ label, value, icon: Icon, href, loading }: StatCardProps) {
+  href: string;
+}) {
   return (
     <Link href={href} className="group">
-      <Card className="h-full transition-colors hover:border-foreground/20">
-        <CardContent className="p-5">
-          <div className="flex items-center justify-between">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground">
-              <Icon className="h-4 w-4" />
-            </div>
-            <ArrowUpRight className="h-4 w-4 text-muted-foreground/50 transition-all group-hover:text-foreground group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-          </div>
-          <div className="mt-4 space-y-1">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              {label}
-            </p>
-            {loading ? (
-              <Skeleton className="h-8 w-16" />
-            ) : (
-              <p className="text-2xl font-semibold tracking-tight tabular-nums">
-                {value}
-              </p>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      <Glass className="h-full p-4 transition-colors group-hover:border-white/15">
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-[11px] font-medium text-white/50">{label}</p>
+          {chip && !loading ? <Chip tone={chip.tone}>{chip.text}</Chip> : null}
+        </div>
+        {loading ? (
+          <Skeleton className="mt-3 h-7 w-24 bg-white/10" />
+        ) : (
+          <p className="mt-2 text-[26px] font-semibold leading-none tracking-tight tabular-nums">{value}</p>
+        )}
+        <p className="mt-2 text-[11px] text-white/40">{loading ? " " : sub}</p>
+      </Glass>
     </Link>
   );
 }
 
-export default function DashboardPage() {
-  const { data: stats, isLoading } = useQuery({
-    queryKey: ["dashboard-stats"],
-    queryFn: fetchDashboardStats,
-    staleTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: true,
-  });
+function PillTabs<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="glass inline-flex items-center gap-0.5 rounded-full p-1">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "relative rounded-full px-3 py-1 text-[11px] font-medium transition-colors",
+            value === o.value ? "text-white" : "text-white/50 hover:text-white/80"
+          )}
+        >
+          {value === o.value ? (
+            <motion.span
+              layoutId={`pill-${options.map((x) => x.value).join("-")}`}
+              className="absolute inset-0 rounded-full border border-white/10 bg-white/[0.1]"
+              transition={{ type: "spring", stiffness: 400, damping: 32 }}
+            />
+          ) : null}
+          <span className="relative">{o.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
-  const cards = [
-    { label: "Projeler", value: stats?.projects ?? 0, icon: FolderKanban, href: "/projeler" },
-    { label: "Tedarikçiler", value: stats?.suppliers ?? 0, icon: Building2, href: "/tedarikciler" },
-    { label: "Araçlar", value: stats?.vehicles ?? 0, icon: Car, href: "/araclar" },
-    { label: "Şoförler", value: stats?.drivers ?? 0, icon: Users, href: "/soforler" },
-    { label: "Güzergahlar", value: stats?.routes ?? 0, icon: Route, href: "/projeler" },
-    { label: "Puantajlar", value: stats?.timesheets ?? 0, icon: ClipboardList, href: "/puantaj" },
-  ];
+/* ---------- Sefer trendi (turuncu: bu dönem, mor: önceki dönem) ---------- */
 
-  const quickActions = [
-    { title: "Yeni Proje", description: "Proje oluştur", href: "/projeler/yeni", icon: FolderKanban },
-    { title: "Araç Ekle", description: "Yeni araç kaydı", href: "/araclar/yeni", icon: Car },
-    { title: "Puantaj Gir", description: "Günlük giriş", href: "/puantaj", icon: Calculator },
-    { title: "Rapor Oluştur", description: "Aylık rapor", href: "/raporlar", icon: FileText },
-  ];
+function TrendCard({
+  data,
+  loading,
+  days,
+  onDaysChange,
+}: {
+  data?: Overview["trend"];
+  loading: boolean;
+  days: number;
+  onDaysChange: (d: number) => void;
+}) {
+  const points = data?.points ?? [];
+  const change = data ? percentChange(data.currentTotal, data.previousTotal) : null;
+  const peakIndex = points.reduce((best, p, i) => (p.current > (points[best]?.current ?? -1) ? i : best), 0);
 
   return (
-    <div className="space-y-6">
+    <Glass className="flex flex-col p-5 lg:col-span-2">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-2">
+          <Chip tone="orange" className="uppercase tracking-wider">Sefer hacmi</Chip>
+          <h2 className="text-[17px] font-semibold tracking-tight">Günlük Sefer Trendi</h2>
+        </div>
+        <PillTabs
+          value={String(days)}
+          onChange={(v) => onDaysChange(Number(v))}
+          options={[
+            { value: "7", label: "7G" },
+            { value: "30", label: "30G" },
+            { value: "90", label: "90G" },
+          ]}
+        />
+      </div>
+
+      <div className="relative mt-4 h-[260px] flex-1">
+        {loading ? (
+          <Skeleton className="h-full w-full rounded-xl bg-white/5" />
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={points} margin={{ top: 34, right: 18, left: 8, bottom: 0 }}>
+              <defs>
+                <linearGradient id="fillCurrent" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={ORANGE} stopOpacity={0.35} />
+                  <stop offset="100%" stopColor={ORANGE} stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="fillPrevious" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={VIOLET} stopOpacity={0.28} />
+                  <stop offset="100%" stopColor={VIOLET} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <XAxis dataKey="date" hide />
+              <Tooltip
+                cursor={{ stroke: "rgba(255,255,255,0.12)", strokeWidth: 1 }}
+                contentStyle={{
+                  background: "rgba(14,14,20,0.92)",
+                  border: "1px solid rgba(255,255,255,0.1)",
+                  borderRadius: 12,
+                  fontSize: 12,
+                  color: "#fff",
+                  backdropFilter: "blur(12px)",
+                }}
+                labelFormatter={(label) =>
+                  new Date(label as string).toLocaleDateString("tr-TR", { day: "2-digit", month: "short" })
+                }
+                formatter={(value: number, name: string) => [value, name === "current" ? "Bu dönem" : "Önceki dönem"]}
+              />
+              <Area
+                type="monotone"
+                dataKey="previous"
+                stroke={VIOLET}
+                strokeWidth={2.5}
+                fill="url(#fillPrevious)"
+                dot={false}
+                activeDot={{ r: 4, fill: VIOLET, stroke: "#fff", strokeWidth: 2 }}
+                animationDuration={1100}
+              />
+              <Area
+                type="monotone"
+                dataKey="current"
+                stroke={ORANGE}
+                strokeWidth={2.5}
+                fill="url(#fillCurrent)"
+                activeDot={{ r: 5, fill: ORANGE, stroke: "#fff", strokeWidth: 2 }}
+                animationDuration={1100}
+                dot={(props: { cx?: number; cy?: number; index?: number }) => {
+                  const { cx, cy, index } = props;
+                  if (index !== peakIndex || cx == null || cy == null || !points[peakIndex]?.current) {
+                    return <g key={`dot-${index}`} />;
+                  }
+                  const label = change != null ? `${formatPercent(change)} önceki döneme göre` : "Zirve";
+                  const width = label.length * 6.2 + 18;
+                  return (
+                    <g key="peak">
+                      <circle cx={cx} cy={cy} r={6} fill="#fff" stroke={ORANGE} strokeWidth={3} />
+                      <rect x={cx - width / 2} y={cy - 32} width={width} height={20} rx={10} fill={ORANGE} />
+                      <text x={cx} y={cy - 18} textAnchor="middle" fontSize={10.5} fontWeight={700} fill="#fff">
+                        {label}
+                      </text>
+                    </g>
+                  );
+                }}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        )}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-5 text-[11px] text-white/50">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full" style={{ background: ORANGE }} />
+          Bu dönem ({data?.currentTotal.toLocaleString("tr-TR") ?? "—"} sefer)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full" style={{ background: VIOLET }} />
+          Önceki dönem ({data?.previousTotal.toLocaleString("tr-TR") ?? "—"} sefer)
+        </span>
+      </div>
+    </Glass>
+  );
+}
+
+function ProjectShareCard({ rows, loading }: { rows?: Overview["projectShare"]; loading: boolean }) {
+  return (
+    <Glass className="p-5">
+      <h2 className="text-[17px] font-semibold tracking-tight">Proje Dağılımı</h2>
+      <p className="mt-0.5 text-[11px] text-white/45">Bu ayki seferlerin projelere göre payı</p>
+      <div className="mt-5 space-y-4">
+        {loading
+          ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-7 w-full bg-white/5" />)
+          : rows && rows.length > 0
+          ? rows.map((row, i) => (
+              <div key={row.ad} className="space-y-1.5">
+                <div className="flex items-center justify-between gap-3 text-[12px]">
+                  <span className="inline-flex min-w-0 items-center gap-2 text-white/80">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: SHARE_COLORS[i] }} />
+                    <span className="truncate">{row.ad}</span>
+                  </span>
+                  <span className="shrink-0 tabular-nums text-white/60">%{Math.round(row.oran)}</span>
+                </div>
+                <div className="h-1 overflow-hidden rounded-full bg-white/[0.07]">
+                  <motion.div
+                    className="h-full rounded-full"
+                    style={{ background: SHARE_COLORS[i] }}
+                    initial={{ width: 0 }}
+                    animate={{ width: `${row.oran}%` }}
+                    transition={{ duration: 0.9, delay: 0.1 * i, ease: [0.22, 1, 0.36, 1] }}
+                  />
+                </div>
+              </div>
+            ))
+          : <p className="py-8 text-center text-xs text-white/40">Bu ay henüz sefer girilmemiş.</p>}
+      </div>
+    </Glass>
+  );
+}
+
+function TimesheetsCard({ rows, loading, period }: { rows?: Overview["timesheets"]; loading: boolean; period: string }) {
+  return (
+    <Glass className="p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h2 className="text-[17px] font-semibold tracking-tight">Bu Ayın Puantajları</h2>
+          <Chip>{period}</Chip>
+        </div>
+        <Link
+          href="/puantaj"
+          className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-[12px] font-semibold text-black transition-transform hover:scale-[1.03]"
+        >
+          <Plus className="h-3.5 w-3.5" /> Puantaj aç
+        </Link>
+      </div>
+
+      <div className="mt-4 hidden grid-cols-[2.2fr_1.4fr_0.7fr_0.8fr_1fr] gap-3 px-3 text-[11px] text-white/40 md:grid">
+        <span>Proje / Araç</span>
+        <span>Tedarikçi</span>
+        <span>Sefer</span>
+        <span>Durum</span>
+        <span className="text-right">Tutar (net)</span>
+      </div>
+      <div className="mt-2 space-y-1.5">
+        {loading
+          ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12 w-full rounded-xl bg-white/5" />)
+          : rows && rows.length > 0
+          ? rows.map((row, i) => (
+              <motion.div
+                key={row.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.04 * i }}
+              >
+                <Link
+                  href={`/puantaj/${row.id}`}
+                  className="grid grid-cols-2 items-center gap-3 rounded-xl border border-white/[0.04] bg-white/[0.025] px-3 py-2.5 text-[12px] transition-colors hover:border-white/10 hover:bg-white/[0.05] md:grid-cols-[2.2fr_1.4fr_0.7fr_0.8fr_1fr]"
+                >
+                  <span className="col-span-2 flex min-w-0 items-center gap-3 md:col-span-1">
+                    <span className="h-8 w-8 shrink-0 rounded-lg bg-white/[0.06]" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium text-white/90">{row.proje}</span>
+                      <span className="block text-[10px] text-white/40">{row.plaka}</span>
+                    </span>
+                  </span>
+                  <span className="truncate">
+                    <Chip>{row.tedarikci}</Chip>
+                  </span>
+                  <span className="tabular-nums text-white/80">{row.sefer}</span>
+                  <span>
+                    {row.kilitli ? (
+                      <Chip tone="orange">Kilitli</Chip>
+                    ) : (
+                      <Chip tone="green">Açık</Chip>
+                    )}
+                  </span>
+                  <span className="text-right font-medium tabular-nums text-white/90">{formatCurrency(row.tutar)}</span>
+                </Link>
+              </motion.div>
+            ))
+          : <p className="py-8 text-center text-xs text-white/40">Bu ay için puantaj açılmamış.</p>}
+      </div>
+    </Glass>
+  );
+}
+
+/* ---------- Finans (sadece ADMIN) ---------- */
+
+const ACTIVITY_STYLE: Record<string, { icon: LucideIcon; className: string; label: string }> = {
+  CREATE: { icon: Plus, className: "bg-emerald-500/15 text-emerald-400", label: "Ekleme" },
+  UPDATE: { icon: Pencil, className: "bg-violet-500/15 text-violet-300", label: "Güncelleme" },
+  DELETE: { icon: Trash2, className: "bg-red-500/15 text-red-400", label: "Silme" },
+  LOCK: { icon: Lock, className: "bg-orange-500/15 text-orange-400", label: "Kilitleme" },
+  UNLOCK: { icon: Unlock, className: "bg-sky-500/15 text-sky-300", label: "Kilit açma" },
+  APPROVE: { icon: Check, className: "bg-emerald-500/15 text-emerald-400", label: "Onay" },
+};
+
+function relativeTime(iso: string) {
+  const diff = Date.now() - new Date(iso).getTime();
+  const minutes = Math.round(diff / 60000);
+  if (minutes < 1) return "Az önce";
+  if (minutes < 60) return `${minutes} dk önce`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} sa önce`;
+  return new Date(iso).toLocaleDateString("tr-TR", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function FinancePanel({ finance, period }: { finance: NonNullable<Overview["finance"]>; period: string }) {
+  return (
+    <div className="space-y-4">
+      <Glass className="p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <Chip tone="green" className="uppercase tracking-wider">Bu ay fabrika geliri · {period}</Chip>
+            <p className="mt-3 text-[40px] font-semibold leading-none tracking-tight tabular-nums">
+              {formatCurrency(finance.gelir)}
+            </p>
+          </div>
+          <Link
+            href="/kar-analizi"
+            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-5 py-2 text-[13px] font-semibold text-black shadow-[0_8px_24px_-8px_rgba(16,185,129,0.6)] transition-transform hover:scale-[1.03]"
+          >
+            Kâr analizi <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+        <div className="mt-6 grid gap-4 border-t border-white/[0.06] pt-5 sm:grid-cols-3">
+          <div>
+            <p className="text-[11px] text-white/45">Tedarikçi gideri</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums">{formatCurrency(finance.tedarikciGideri)}</p>
+            <p className="text-[11px] text-white/35">Kiralık araç hakedişleri</p>
+          </div>
+          <div>
+            <p className="text-[11px] text-white/45">Net kâr</p>
+            <p className={cn("mt-1 text-xl font-semibold tabular-nums", finance.kar < 0 ? "text-red-400" : "text-emerald-400")}>
+              {formatCurrency(finance.kar)}
+            </p>
+            <p className="text-[11px] text-white/35">
+              {finance.marj != null ? `Marj %${finance.marj.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}` : "Marj —"}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-white/45">Özmal yakıt + masraf</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums">{formatCurrency(finance.ozmalGider)}</p>
+            <p className="text-[11px] text-white/35">
+              {finance.eksikFabrikaFiyati > 0 ? `${finance.eksikFabrikaFiyati} kalemde fabrika fiyatı eksik` : "Tüm fiyatlar tanımlı"}
+            </p>
+          </div>
+        </div>
+      </Glass>
+
+      <Glass className="p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[17px] font-semibold tracking-tight">Son İşlemler</h2>
+          <Link href="/islem-gecmisi" className="text-[11px] text-white/45 hover:text-white">
+            Tümünü gör
+          </Link>
+        </div>
+        <div className="mt-4 space-y-1.5">
+          {finance.activity.length === 0 ? (
+            <p className="py-8 text-center text-xs text-white/40">Henüz kayıtlı işlem yok.</p>
+          ) : (
+            finance.activity.map((item) => {
+              const style = ACTIVITY_STYLE[item.action] ?? ACTIVITY_STYLE.UPDATE;
+              const Icon = style.icon;
+              return (
+                <div
+                  key={item.id}
+                  className="flex items-center gap-3 rounded-xl border border-white/[0.04] bg-white/[0.025] px-3 py-2.5"
+                >
+                  <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg", style.className)}>
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] text-white/90">{item.summary}</p>
+                    <p className="text-[11px] text-white/40">
+                      {relativeTime(item.createdAt)} • {item.userName}
+                    </p>
+                  </div>
+                  <span className="hidden shrink-0 text-[11px] text-white/45 sm:block">{style.label}</span>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </Glass>
+    </div>
+  );
+}
+
+/* ---------- Sayfa ---------- */
+
+export default function DashboardPage() {
+  const { data: session } = useSession();
+  const [days, setDays] = useState(30);
+  const [tab, setTab] = useState<"ops" | "finance">("ops");
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["dashboard-stats", "overview", days],
+    queryFn: () => fetchOverview(days),
+    placeholderData: (prev) => prev,
+  });
+
+  const s = data?.stats;
+  const period = data ? `${MONTHS[data.period.ay - 1]} ${data.period.yil}` : "";
+  const tripChange = s ? percentChange(s.tripsThisMonth, s.tripsLastMonth) : null;
+  const firstName = session?.user?.name?.split(" ")[0];
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Günaydın" : hour < 18 ? "İyi günler" : "İyi akşamlar";
+
+  return (
+    <div className="space-y-5">
       <TrialBanner />
 
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold tracking-tight">
-          Hoş geldiniz
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Servis taşımacılığı operasyonlarınıza genel bakış.
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-[26px] font-semibold tracking-tight">Genel Bakış</h1>
+          {data?.finance ? (
+            <PillTabs
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: "ops", label: "Operasyon" },
+                { value: "finance", label: "Finans" },
+              ]}
+            />
+          ) : null}
+        </div>
+        <p className="text-[13px] text-white/50">
+          {greeting}
+          {firstName ? (
+            <>
+              , <span className="font-semibold text-white">{firstName}</span>
+            </>
+          ) : null}
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {cards.map((card) => (
-          <StatCard
-            key={card.label}
-            label={card.label}
-            value={card.value}
-            icon={card.icon}
-            href={card.href}
-            loading={isLoading}
-          />
-        ))}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard
+          href="/puantaj"
+          label="Bu ay sefer"
+          value={s ? s.tripsThisMonth.toLocaleString("tr-TR") : "—"}
+          sub={s ? `Geçen ay ${s.tripsLastMonth.toLocaleString("tr-TR")} sefer` : ""}
+          chip={tripChange != null ? { text: formatPercent(tripChange), tone: tripChange >= 0 ? "green" : "red" } : undefined}
+          loading={isLoading}
+        />
+        <StatCard
+          href="/araclar"
+          label="Aktif araç"
+          value={s ? `${s.activeVehicles} / ${s.vehiclesTotal}` : "—"}
+          sub="Bu ay seferi olan araçlar"
+          chip={s ? { text: `${s.ownedVehicles} özmal`, tone: "violet" } : undefined}
+          loading={isLoading}
+        />
+        <StatCard
+          href="/puantaj"
+          label="Bu ayın puantajları"
+          value={s ? `${s.openTimesheets + s.lockedTimesheets}` : "—"}
+          sub={s ? `${s.openTimesheets} açık, ${s.lockedTimesheets} kilitli` : ""}
+          chip={s && s.lockedTimesheets > 0 && s.openTimesheets === 0 ? { text: "Ay kapandı", tone: "green" } : s ? { text: "Açık", tone: "neutral" } : undefined}
+          loading={isLoading}
+        />
+        <StatCard
+          href="/araclar"
+          label="Yaklaşan evrak"
+          value={s ? `${s.expiring30}` : "—"}
+          sub="Önümüzdeki 30 günde bitecek"
+          chip={s && s.expiring7 > 0 ? { text: `${s.expiring7} kritik`, tone: "orange" } : s ? { text: "Sorun yok", tone: "green" } : undefined}
+          loading={isLoading}
+        />
       </div>
 
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between space-y-0">
-          <div className="space-y-1">
-            <CardTitle>Son 30 günde sefer hacmi</CardTitle>
-            <CardDescription>Günlük toplam sefer sayısı</CardDescription>
-          </div>
-          {stats?.totalTrips !== undefined ? (
-            <div className="text-right">
-              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Toplam
-              </p>
-              <p className="text-xl font-semibold tabular-nums">
-                {stats.totalTrips}
-              </p>
+      <AnimatePresence mode="wait">
+        {tab === "finance" && data?.finance ? (
+          <motion.div
+            key="finance"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.25 }}
+          >
+            <FinancePanel finance={data.finance} period={period} />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="ops"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.25 }}
+            className="space-y-4"
+          >
+            <div className="grid gap-4 lg:grid-cols-3">
+              <TrendCard data={data?.trend} loading={isLoading} days={days} onDaysChange={setDays} />
+              <ProjectShareCard rows={data?.projectShare} loading={isLoading} />
             </div>
-          ) : null}
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <Skeleton className="h-40 w-full" />
-          ) : stats?.trend && stats.trend.length > 0 ? (
-            <div className="h-40 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={stats.trend}
-                  margin={{ top: 5, right: 5, left: 5, bottom: 5 }}
-                >
-                  <defs>
-                    <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
-                      <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <Tooltip
-                    cursor={{ stroke: "hsl(var(--border))", strokeWidth: 1 }}
-                    contentStyle={{
-                      background: "hsl(var(--popover))",
-                      border: "1px solid hsl(var(--border))",
-                      borderRadius: 8,
-                      fontSize: 12,
-                      padding: "6px 8px",
-                      color: "hsl(var(--popover-foreground))",
-                    }}
-                    labelFormatter={(label) => {
-                      const d = new Date(label as string);
-                      return d.toLocaleDateString("tr-TR", {
-                        day: "2-digit",
-                        month: "short",
-                      });
-                    }}
-                    formatter={(value: number) => [value, "Sefer"]}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="value"
-                    stroke="hsl(var(--primary))"
-                    strokeWidth={1.5}
-                    fill="url(#areaFill)"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground py-10 text-center">
-              Henüz veri bulunmuyor.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+            <TimesheetsCard rows={data?.timesheets} loading={isLoading} period={period} />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      <div>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold tracking-tight">Hızlı işlemler</h2>
-        </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {quickActions.map((action) => {
-            const Icon = action.icon;
-            return (
-              <Button
-                key={action.title}
-                variant="outline"
-                asChild
-                className="group h-auto justify-start gap-3 px-3 py-3"
-              >
-                <Link href={action.href}>
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground">
-                    <Icon className="h-4 w-4" />
-                  </div>
-                  <div className="flex-1 text-left">
-                    <p className="text-sm font-medium leading-tight">
-                      {action.title}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {action.description}
-                    </p>
-                  </div>
-                  <Plus className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:rotate-90" />
-                </Link>
-              </Button>
-            );
-          })}
-        </div>
-      </div>
+      {!isLoading && !data ? (
+        <Glass className="p-6 text-sm text-white/60">
+          <TrendingUp className="mb-2 h-5 w-5" />
+          Veriler yüklenemedi. Sayfayı yenileyin.
+        </Glass>
+      ) : null}
     </div>
   );
 }

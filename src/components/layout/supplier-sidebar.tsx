@@ -12,12 +12,8 @@ import {
   Bell,
   FileText,
   ChevronDown,
-  Monitor,
-  Sun,
-  Moon,
 } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
-import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import {
   DropdownMenu,
@@ -25,9 +21,6 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -52,7 +45,6 @@ interface SupplierSidebarProps {
 export function SupplierSidebar({ onNavigate }: SupplierSidebarProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
-  const { setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -145,26 +137,6 @@ export function SupplierSidebar({ onNavigate }: SupplierSidebarProps) {
             <DropdownMenuLabel className="truncate">
               {session?.user?.email}
             </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {mounted ? (
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  <Sun className="h-4 w-4" />
-                  Tema
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  <DropdownMenuItem onClick={() => setTheme("light")}>
-                    <Sun /> Aydınlık
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setTheme("dark")}>
-                    <Moon /> Karanlık
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setTheme("system")}>
-                    <Monitor /> Sistem
-                  </DropdownMenuItem>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            ) : null}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => signOut({ callbackUrl: "/login" })}

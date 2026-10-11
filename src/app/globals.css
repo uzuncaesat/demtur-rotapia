@@ -30,30 +30,35 @@
     --radius: 0.625rem;
   }
 
+  /* Koyu cam (glassmorphism) tema. Kart/kenarlık değişkenleri saydamlık içerir:
+     bu yüzden bu değişkenlerle "/50" gibi ek saydamlık kullanmayın. */
   .dark {
-    --background: 240 10% 3.9%;
+    --background: 240 14% 3%;
     --foreground: 0 0% 98%;
-    --card: 240 6% 6%;
+    --card: 0 0% 100% / 0.035;
     --card-foreground: 0 0% 98%;
-    --popover: 240 6% 6%;
+    --popover: 240 10% 7%;
     --popover-foreground: 0 0% 98%;
-    --primary: 262 83% 68%;
-    --primary-foreground: 240 10% 4%;
-    --secondary: 240 4% 11%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 240 14% 5%;
+    --secondary: 240 8% 10%;
     --secondary-foreground: 0 0% 98%;
-    --muted: 240 4% 11%;
-    --muted-foreground: 240 5% 65%;
-    --accent: 240 4% 11%;
+    --muted: 240 8% 10%;
+    --muted-foreground: 240 6% 62%;
+    --accent: 240 8% 12%;
     --accent-foreground: 0 0% 98%;
-    --destructive: 0 63% 55%;
+    --destructive: 0 75% 58%;
     --destructive-foreground: 0 0% 98%;
-    --success: 142 65% 50%;
+    --success: 152 70% 45%;
     --success-foreground: 0 0% 98%;
-    --warning: 38 92% 55%;
-    --warning-foreground: 240 10% 4%;
-    --border: 240 4% 16%;
-    --input: 240 4% 16%;
-    --ring: 262 83% 68%;
+    --warning: 24 100% 55%;
+    --warning-foreground: 240 14% 5%;
+    --border: 0 0% 100% / 0.08;
+    --input: 0 0% 100% / 0.12;
+    --ring: 24 100% 55%;
+    --radius: 1rem;
+    --accent-orange: 24 100% 55%;
+    --accent-violet: 258 90% 70%;
   }
 }
 
@@ -114,5 +119,22 @@
     background:
       radial-gradient(circle at 20% 0%, hsl(var(--primary) / 0.08), transparent 40%),
       radial-gradient(circle at 80% 100%, hsl(var(--primary) / 0.06), transparent 40%);
+  }
+}
+
+/* Panel arka planı: koyu zemin üzerinde turuncu ve mor ışık hüzmeleri */
+@layer utilities {
+  .app-glow {
+    background:
+      radial-gradient(ellipse 55% 45% at 58% 62%, rgba(255, 106, 26, 0.16), transparent 70%),
+      radial-gradient(ellipse 45% 50% at 8% 95%, rgba(124, 92, 255, 0.14), transparent 70%),
+      radial-gradient(ellipse 40% 35% at 95% 5%, rgba(124, 92, 255, 0.08), transparent 70%),
+      hsl(var(--background));
+  }
+  .glass {
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
   }
 }
