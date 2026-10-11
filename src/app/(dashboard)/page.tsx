@@ -27,6 +27,8 @@ interface Overview {
   stats: {
     tripsThisMonth: number;
     tripsLastMonth: number;
+    /** Doluysa önceki ay yalnızca bu güne kadar sayıldı (ay devam ediyor) */
+    compareUntilDay?: number | null;
     activeVehicles: number;
     vehiclesTotal: number;
     ownedVehicles: number;
@@ -34,6 +36,7 @@ interface Overview {
     lockedTimesheets: number;
     expiring30: number;
     expiring7: number;
+    expiredDocs?: number;
   };
   trend: {
     days: number;
@@ -605,7 +608,13 @@ export default function DashboardPage() {
           href="/puantaj"
           label="Toplam sefer"
           value={s ? s.tripsThisMonth.toLocaleString("tr-TR") : "—"}
-          sub={s ? `Önceki ay ${s.tripsLastMonth.toLocaleString("tr-TR")} sefer` : ""}
+          sub={
+            s
+              ? s.compareUntilDay
+                ? `Geçen ayın ilk ${s.compareUntilDay} günü: ${s.tripsLastMonth.toLocaleString("tr-TR")} sefer`
+                : `Önceki ay ${s.tripsLastMonth.toLocaleString("tr-TR")} sefer`
+              : ""
+          }
           chip={tripChange != null ? { text: formatPercent(tripChange), tone: tripChange >= 0 ? "green" : "red" } : undefined}
           loading={isLoading}
         />
@@ -627,10 +636,24 @@ export default function DashboardPage() {
         />
         <StatCard
           href="/araclar"
-          label="Yaklaşan evrak"
-          value={s ? `${s.expiring30}` : "—"}
-          sub="Önümüzdeki 30 günde bitecek"
-          chip={s && s.expiring7 > 0 ? { text: `${s.expiring7} kritik`, tone: "orange" } : s ? { text: "Sorun yok", tone: "green" } : undefined}
+          label="Evrak uyarısı"
+          value={s ? `${s.expiring30 + (s.expiredDocs ?? 0)}` : "—"}
+          sub={
+            s?.expiredDocs
+              ? `${s.expiredDocs} süresi geçmiş · ${s.expiring30} yaklaşıyor`
+              : "Önümüzdeki 30 günde bitecek"
+          }
+          chip={
+            !s
+              ? undefined
+              : s.expiredDocs
+                ? { text: `${s.expiredDocs} süresi geçti`, tone: "red" }
+                : s.expiring7 > 0
+                  ? { text: `${s.expiring7} kritik`, tone: "orange" }
+                  : s.expiring30 > 0
+                    ? { text: "Takipte", tone: "neutral" }
+                    : { text: "Sorun yok", tone: "green" }
+          }
           loading={isLoading}
         />
       </div>

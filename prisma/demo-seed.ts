@@ -329,7 +329,8 @@ async function main() {
     const vehicle = vehicles.find((v) => v.id === a.vehicleId)!;
     const tarih = utcDay(m.yil, m.ay, Math.min(between(2, 27), m.locked ? 27 : Math.max(1, now.getDate())));
     const fiyat = between(8, 25) * 100;
-    const approved = m.locked || i % 3 !== 0;
+    // Bu aya düşenler (i = 2, 5, 8, 11) dönüşümlü: yarısı onay bekler
+    const approved = m.locked || i % 2 === 0;
     await prisma.extraWork.create({
       data: {
         tarih,

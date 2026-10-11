@@ -36,8 +36,13 @@ import { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
+import {
+  formatVehicleDocStatus,
+  getVehicleDocStatus,
+  type VehicleDocDates,
+} from "@/lib/vehicle-docs";
 
-interface Vehicle {
+interface Vehicle extends VehicleDocDates {
   id: string;
   plaka: string;
   marka: string | null;
@@ -131,12 +136,13 @@ export default function VehiclesPage() {
                 <TableHead>Tedarikçi</TableHead>
                 <TableHead>Şoför</TableHead>
                 <TableHead>Proje</TableHead>
+                <TableHead>Evrak</TableHead>
                 <TableHead className="w-[60px] text-right"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableSkeleton columns={7} />
+                <TableSkeleton columns={8} />
               ) : (
                 vehicles?.map((vehicle) => (
                   <TableRow
@@ -181,6 +187,28 @@ export default function VehiclesPage() {
                     </TableCell>
                     <TableCell>
                       <Badge variant="default">{vehicle._count.projects}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      {(() => {
+                        const doc = getVehicleDocStatus(vehicle);
+                        if (doc.level === "none") {
+                          return <span className="text-xs text-muted-foreground">—</span>;
+                        }
+                        return (
+                          <Badge
+                            variant={
+                              doc.level === "expired"
+                                ? "destructive"
+                                : doc.level === "soon"
+                                  ? "warning"
+                                  : "success"
+                            }
+                            className="whitespace-nowrap"
+                          >
+                            {formatVehicleDocStatus(doc)}
+                          </Badge>
+                        );
+                      })()}
                     </TableCell>
                     <TableCell className="text-right">
                       <div

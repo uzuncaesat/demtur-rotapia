@@ -7,6 +7,7 @@ import { canViewFactoryPrice } from "@/lib/auth";
 import { decryptPrice } from "@/lib/price-crypto";
 import { calculateTimesheetTotals } from "@/lib/utils";
 import { findLatestPeriod, loadMarginReport } from "@/lib/margin-data";
+import { getVehicleDocStatus } from "@/lib/vehicle-docs";
 
 const DAY = 24 * 60 * 60 * 1000;
 const RANGES = new Set([7, 30, 90]);
@@ -58,6 +59,12 @@ export async function GET(req: NextRequest) {
     const in30 = new Date(now.getTime() + 30 * DAY);
     const in7 = new Date(now.getTime() + 7 * DAY);
 
+    // İçinde bulunulan ay henüz bitmediyse önceki ayın yalnızca aynı günlerine kadar kıyasla
+    // (ör. 1–11 Ekim ↔ 1–11 Eylül); aksi halde ay başında sefer sayısı hep düşmüş görünür.
+    const isCurrentMonth = yil === thisYil && ay === thisAy;
+    const prevMonthDays = new Date(Date.UTC(prev.yil, prev.ay, 0)).getUTCDate();
+    const compareUntilDay = isCurrentMonth ? Math.min(now.getDate(), prevMonthDays) : null;
+
     const [trendEntries, monthTimesheets, lastMonthTrips, vehicleCounts, expiringDocs, vehiclesWithDates] =
       await Promise.all([
         prisma.timesheetEntry.findMany({
@@ -80,7 +87,10 @@ export async function GET(req: NextRequest) {
           },
         }),
         prisma.timesheetEntry.aggregate({
-          where: { timesheet: { yil: prev.yil, ay: prev.ay, project: { organizationId } } },
+          where: {
+            timesheet: { yil: prev.yil, ay: prev.ay, project: { organizationId } },
+            ...(compareUntilDay ? { tarih: { lte: new Date(Date.UTC(prev.yil, prev.ay - 1, compareUntilDay)) } } : {}),
+          },
           _sum: { seferSayisi: true },
         }),
         prisma.vehicle.groupBy({
@@ -98,7 +108,8 @@ export async function GET(req: NextRequest) {
         prisma.vehicle.findMany({
           where: {
             organizationId,
-            OR: VEHICLE_DATE_FIELDS.map((f) => ({ [f]: { gte: now, lte: in30 } })),
+            // Süresi geçmişler de (geçmiş tarihli alanlar) dahil
+            OR: VEHICLE_DATE_FIELDS.map((f) => ({ [f]: { lte: in30 } })),
           },
           select: Object.fromEntries(VEHICLE_DATE_FIELDS.map((f) => [f, true])) as Record<
             (typeof VEHICLE_DATE_FIELDS)[number],
@@ -169,6 +180,11 @@ export async function GET(req: NextRequest) {
       ),
     ];
 
+    const expiredDocs = vehiclesWithDates.reduce(
+      (sum, v) => sum + getVehicleDocStatus(v, now).expiredCount,
+      0
+    );
+
     const vehiclesTotal = vehicleCounts.reduce((s, v) => s + v._count._all, 0);
     const ownedVehicles = vehicleCounts.find((v) => v.ownership === "OWNED")?._count._all ?? 0;
 
@@ -198,6 +214,7 @@ export async function GET(req: NextRequest) {
       stats: {
         tripsThisMonth,
         tripsLastMonth,
+        compareUntilDay,
         activeVehicles: new Set(timesheets.filter((t) => t.sefer > 0).map((t) => t.plaka)).size,
         vehiclesTotal,
         ownedVehicles,
@@ -205,6 +222,7 @@ export async function GET(req: NextRequest) {
         lockedTimesheets: timesheets.filter((t) => t.kilitli).length,
         expiring30: expiryDates.length,
         expiring7: expiryDates.filter((d) => d <= in7).length,
+        expiredDocs,
       },
       trend: { days, points: trend, currentTotal, previousTotal },
       projectShare,
