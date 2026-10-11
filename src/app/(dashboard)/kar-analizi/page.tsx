@@ -45,8 +45,9 @@ const monthNames = [
   "Aralık",
 ];
 
-async function fetchMargin(yil: number, ay: number): Promise<MarginReport> {
-  const res = await fetch(`/api/reports/margin?yil=${yil}&ay=${ay}`);
+async function fetchMargin(yil: number | null, ay: number | null): Promise<MarginReport & { yil: number; ay: number }> {
+  // Dönem seçilmemişse sunucu verisi olan en son ayı döner
+  const res = await fetch(yil && ay ? `/api/reports/margin?yil=${yil}&ay=${ay}` : "/api/reports/margin");
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new Error(body?.error || "Kâr raporu yüklenemedi");
   return body;
@@ -181,13 +182,18 @@ function VehicleTable({ rows }: { rows: MarginVehicleRow[] }) {
 export default function MarginPage() {
   const now = new Date();
   const currentYear = now.getFullYear();
-  const [yil, setYil] = useState(currentYear);
-  const [ay, setAy] = useState(now.getMonth() + 1);
+  const [selectedYil, setYil] = useState<number | null>(null);
+  const [selectedAy, setAy] = useState<number | null>(null);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["margin-report", yil, ay],
-    queryFn: () => fetchMargin(yil, ay),
+    queryKey: ["margin-report", selectedYil, selectedAy],
+    queryFn: () => fetchMargin(selectedYil, selectedAy),
+    placeholderData: (prev) => prev,
   });
+
+  // Seçili dönem: kullanıcı seçtiyse o, yoksa sunucunun döndürdüğü (verisi olan son ay)
+  const yil = selectedYil ?? data?.yil ?? currentYear;
+  const ay = selectedAy ?? data?.ay ?? now.getMonth() + 1;
 
   const totals = data?.totals;
   const ozmalGider = totals ? totals.yakit + totals.masraf : 0;
@@ -213,7 +219,7 @@ export default function MarginPage() {
       <div className="mb-6 grid max-w-md grid-cols-2 gap-3">
         <div className="space-y-1.5">
           <Label className="text-xs font-medium">Yıl</Label>
-          <Select value={yil.toString()} onValueChange={(v) => setYil(parseInt(v))}>
+          <Select value={yil.toString()} onValueChange={(v) => { setYil(parseInt(v)); setAy(ay); }}>
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
@@ -228,7 +234,7 @@ export default function MarginPage() {
         </div>
         <div className="space-y-1.5">
           <Label className="text-xs font-medium">Ay</Label>
-          <Select value={ay.toString()} onValueChange={(v) => setAy(parseInt(v))}>
+          <Select value={ay.toString()} onValueChange={(v) => { setAy(parseInt(v)); setYil(yil); }}>
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>

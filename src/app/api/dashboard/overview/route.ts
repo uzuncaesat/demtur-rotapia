@@ -6,7 +6,7 @@ import { requireAuth, getOrgId, handleOrgError } from "@/lib/api-auth";
 import { canViewFactoryPrice } from "@/lib/auth";
 import { decryptPrice } from "@/lib/price-crypto";
 import { calculateTimesheetTotals } from "@/lib/utils";
-import { loadMarginReport } from "@/lib/margin-data";
+import { findLatestPeriod, loadMarginReport } from "@/lib/margin-data";
 
 const DAY = 24 * 60 * 60 * 1000;
 const RANGES = new Set([7, 30, 90]);
@@ -45,17 +45,7 @@ export async function GET(req: NextRequest) {
     let yil = Number(searchParams.get("yil"));
     let ay = Number(searchParams.get("ay"));
     if (!Number.isInteger(yil) || !Number.isInteger(ay) || ay < 1 || ay > 12) {
-      const latest = await prisma.timesheet.findFirst({
-        where: {
-          project: { organizationId },
-          OR: [{ yil: { lt: thisYil } }, { yil: thisYil, ay: { lte: thisAy } }],
-          entries: { some: {} },
-        },
-        orderBy: [{ yil: "desc" }, { ay: "desc" }],
-        select: { yil: true, ay: true },
-      });
-      yil = latest?.yil ?? thisYil;
-      ay = latest?.ay ?? thisAy;
+      ({ yil, ay } = await findLatestPeriod(organizationId));
     }
 
     // Trend penceresi seçilen ayın son gününde (ya da bugün) biter

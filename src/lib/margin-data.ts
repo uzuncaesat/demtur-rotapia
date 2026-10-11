@@ -107,3 +107,20 @@ export async function loadMarginReport(organizationId: string, yil: number, ay: 
 
   return calculateMargin({ trips, extraWorks: extraWorkInputs, vehicleCosts });
 }
+
+/** Verisi (sefer girişi) olan en son ay; gelecek aylar hariç. Hiç yoksa bu ay. */
+export async function findLatestPeriod(organizationId: string): Promise<{ yil: number; ay: number }> {
+  const now = new Date();
+  const thisYil = now.getFullYear();
+  const thisAy = now.getMonth() + 1;
+  const latest = await prisma.timesheet.findFirst({
+    where: {
+      project: { organizationId },
+      OR: [{ yil: { lt: thisYil } }, { yil: thisYil, ay: { lte: thisAy } }],
+      entries: { some: {} },
+    },
+    orderBy: [{ yil: "desc" }, { ay: "desc" }],
+    select: { yil: true, ay: true },
+  });
+  return latest ?? { yil: thisYil, ay: thisAy };
+}

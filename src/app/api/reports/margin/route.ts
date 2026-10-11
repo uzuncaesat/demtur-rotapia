@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { requireFactoryReportAuth, getOrgId, handleOrgError } from "@/lib/api-auth";
 import { type MarginProjectRow, type MarginVehicleRow } from "@/lib/margin";
-import { loadMarginReport } from "@/lib/margin-data";
+import { findLatestPeriod, loadMarginReport } from "@/lib/margin-data";
 import { buildWorkbook, xlsxResponse } from "@/lib/excel";
 
 // GET - Aylık kâr/marj raporu (sadece ADMIN — fabrika fiyatı içerir)
@@ -13,13 +13,16 @@ export async function GET(req: NextRequest) {
     if (error) return error;
 
     const { searchParams } = new URL(req.url);
-    const yil = parseInt(searchParams.get("yil") ?? "", 10);
-    const ay = parseInt(searchParams.get("ay") ?? "", 10);
-    if (!Number.isInteger(yil) || !Number.isInteger(ay) || ay < 1 || ay > 12) {
+    const organizationId = getOrgId(session!);
+    let yil = parseInt(searchParams.get("yil") ?? "", 10);
+    let ay = parseInt(searchParams.get("ay") ?? "", 10);
+    // Dönem verilmezse verisi olan en son ay
+    if (!searchParams.has("yil") && !searchParams.has("ay")) {
+      ({ yil, ay } = await findLatestPeriod(organizationId));
+    } else if (!Number.isInteger(yil) || !Number.isInteger(ay) || ay < 1 || ay > 12) {
       return NextResponse.json({ error: "Geçerli yıl ve ay zorunludur" }, { status: 400 });
     }
 
-    const organizationId = getOrgId(session!);
     const report = await loadMarginReport(organizationId, yil, ay);
 
     if (searchParams.get("format") === "xlsx") {
