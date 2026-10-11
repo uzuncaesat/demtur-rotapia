@@ -637,11 +637,11 @@ export default function DashboardPage() {
 
       {/* Sekme geçişi: yalnızca CSS giriş animasyonu (AnimatePresence çıkışı takılabiliyordu) */}
       {tab === "finance" && data?.finance ? (
-          <div key="finance" className="animate-fade-in-up">
+          <div key="finance" className="animate-rise-in">
             <FinancePanel finance={data.finance} period={period} />
           </div>
         ) : (
-          <div key="ops" className="animate-fade-in-up space-y-4">
+          <div key="ops" className="animate-rise-in space-y-4">
             <div className="grid gap-4 lg:grid-cols-3">
               <TrendCard data={data?.trend} loading={isLoading} days={days} onDaysChange={setDays} />
               <ProjectShareCard rows={data?.projectShare} loading={isLoading} />

@@ -77,6 +77,11 @@ const config: Config = {
           from: { opacity: "0", transform: "translateY(6px)" },
           to: { opacity: "1", transform: "translateY(0)" },
         },
+        // Sayfa girişi: yalnızca kayma (opacity yok) — animasyon donsa bile içerik görünür kalır
+        "rise-in": {
+          from: { transform: "translateY(8px)" },
+          to: { transform: "translateY(0)" },
+        },
         "fade-in-down": {
           from: { opacity: "0", transform: "translateY(-6px)" },
           to: { opacity: "1", transform: "translateY(0)" },
@@ -101,6 +106,7 @@ const config: Config = {
       animation: {
         "fade-in": "fade-in 200ms ease-out",
         "fade-in-up": "fade-in-up 220ms ease-out",
+        "rise-in": "rise-in 260ms cubic-bezier(0.22, 1, 0.36, 1)",
         "fade-in-down": "fade-in-down 220ms ease-out",
         "scale-in": "scale-in 180ms ease-out",
         shimmer: "shimmer 2s linear infinite",
