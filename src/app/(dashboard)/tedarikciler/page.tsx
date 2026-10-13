@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -43,6 +44,7 @@ interface Supplier {
   vergiDairesi: string | null;
   telefon: string | null;
   email: string | null;
+  kendiFirmamiz?: boolean;
   _count: {
     vehicles: number;
   };
@@ -137,6 +139,9 @@ export default function SuppliersPage() {
                   >
                     <TableCell className="font-medium">
                       {supplier.firmaAdi}
+                      {supplier.kendiFirmamiz ? (
+                        <Badge variant="primary" className="ml-2">Kendi firmamız</Badge>
+                      ) : null}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {supplier.vergiNo || "—"}

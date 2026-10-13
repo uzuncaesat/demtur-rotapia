@@ -1,5 +1,9 @@
 // Kâr/marj hesaplaması — DB'den bağımsız, çözülmüş (sayısal) fiyatlarla çalışır.
 // Tüm tutarlar KDV hariç (net). Yakıt/gider tutarları girildiği gibi alınır.
+//
+// "Kendi aracı": özmal (OWNED) araç ya da "kendi firmamız" işaretli tedarikçinin aracı.
+// Kendi araçlarında tedarikçiye ödeme yoktur; maliyet = yakıt + masraf + sabit gider payı.
+// Birim fiyat ise "taşeron fiyatı" (icFiyat) olarak karşılaştırma için tutulur.
 
 export type Ownership = "RENTED" | "OWNED";
 
@@ -8,6 +12,8 @@ interface VehicleRef {
   plaka: string;
   ownership: Ownership;
   supplierAd: string | null;
+  /** Özmal ya da "kendi firmamız" tedarikçinin aracı */
+  kendiAraci: boolean;
 }
 
 interface ProjectRef {
@@ -31,6 +37,17 @@ export interface MarginVehicleCostInput extends VehicleRef {
   masraf: number;
 }
 
+/** Girilen sabit gider tutarının aylık karşılığı (yıllık tutar 12'ye bölünür) */
+export function aylikSabitTutar(tutar: number, periyot: string): number {
+  return periyot === "YILLIK" ? tutar / 12 : tutar;
+}
+
+/** O aya düşen sabit gider (aylık tutar). vehicle null → o ay sefer yapan kendi araçlarına eşit dağıtılır */
+export interface MarginFixedCostInput {
+  aylikTutar: number;
+  vehicle: VehicleRef | null;
+}
+
 interface Amounts {
   gelir: number;
   tedarikciGideri: number;
@@ -45,10 +62,21 @@ export interface MarginProjectRow extends ProjectRef, Amounts {}
 export interface MarginVehicleRow extends VehicleRef, Amounts {
   yakit: number;
   masraf: number;
+  sabit: number;
+  /** Kendi aracında: aynı seferleri taşerona verseydik ödenecek tutar (birim fiyat × sefer + ek iş) */
+  icFiyat: number;
+  /** Kendi aracında: icFiyat − (yakıt + masraf + sabit). Pozitif = kendi aracım taşerondan ucuz */
+  taseronFarki: number | null;
 }
 
 export interface MarginReport {
-  totals: Amounts & { yakit: number; masraf: number };
+  totals: Amounts & {
+    yakit: number;
+    masraf: number;
+    sabit: number;
+    /** Kendi aracı olmadığı için dağıtılamayan ortak sabit gider */
+    sabitDagitilamayan: number;
+  };
   projects: MarginProjectRow[];
   vehicles: MarginVehicleRow[];
 }
@@ -72,6 +100,7 @@ export function calculateMargin(input: {
   trips: MarginTripInput[];
   extraWorks: MarginExtraWorkInput[];
   vehicleCosts: MarginVehicleCostInput[];
+  fixedCosts?: MarginFixedCostInput[];
 }): MarginReport {
   const projects = new Map<string, MarginProjectRow>();
   const vehicles = new Map<string, MarginVehicleRow>();
@@ -92,8 +121,12 @@ export function calculateMargin(input: {
         plaka: v.plaka,
         ownership: v.ownership,
         supplierAd: v.supplierAd,
+        kendiAraci: v.kendiAraci,
         yakit: 0,
         masraf: 0,
+        sabit: 0,
+        icFiyat: 0,
+        taseronFarki: null,
         ...emptyAmounts(),
       };
       vehicles.set(v.vehicleId, row);
@@ -118,15 +151,17 @@ export function calculateMargin(input: {
 
   for (const t of input.trips) {
     if (t.sefer <= 0) continue;
-    const gider = t.ownership === "OWNED" ? 0 : t.sefer * t.birimFiyat;
+    const tutar = t.sefer * t.birimFiyat;
     const missing = t.fabrikaFiyati == null;
-    const gelir = missing ? t.sefer * t.birimFiyat : t.sefer * t.fabrikaFiyati!;
-    add(t, gelir, gider, t.sefer, missing ? t.sefer : 0);
+    const gelir = missing ? tutar : t.sefer * t.fabrikaFiyati!;
+    add(t, gelir, t.kendiAraci ? 0 : tutar, t.sefer, missing ? t.sefer : 0);
+    if (t.kendiAraci) vehicleRow(t).icFiyat += tutar;
   }
 
   for (const ew of input.extraWorks) {
     const missing = ew.fabrikaFiyati == null;
-    add(ew, missing ? ew.fiyat : ew.fabrikaFiyati!, ew.fiyat, 0, missing ? 1 : 0);
+    add(ew, missing ? ew.fiyat : ew.fabrikaFiyati!, ew.kendiAraci ? 0 : ew.fiyat, 0, missing ? 1 : 0);
+    if (ew.kendiAraci) vehicleRow(ew).icFiyat += ew.fiyat;
   }
 
   for (const c of input.vehicleCosts) {
@@ -136,19 +171,37 @@ export function calculateMargin(input: {
     row.masraf += c.masraf;
   }
 
-  const projectRows = Array.from(projects.values()).map((r) => finalize(r));
-  const vehicleRows = Array.from(vehicles.values()).map((r) => finalize(r, r.yakit + r.masraf));
+  // Sabit giderler: araca bağlı olan o araca; ortak olan, o ay sefer yapan kendi araçlarına eşit
+  let sabitDagitilamayan = 0;
+  const ortak = (input.fixedCosts ?? []).filter((f) => !f.vehicle).reduce((s, f) => s + f.aylikTutar, 0);
+  for (const f of input.fixedCosts ?? []) {
+    if (f.vehicle) vehicleRow(f.vehicle).sabit += f.aylikTutar;
+  }
+  if (ortak > 0) {
+    const calisan = Array.from(vehicles.values()).filter((r) => r.kendiAraci && r.sefer > 0);
+    if (calisan.length === 0) sabitDagitilamayan = ortak;
+    else for (const r of calisan) r.sabit += ortak / calisan.length;
+  }
 
-  const totals = { ...emptyAmounts(), yakit: 0, masraf: 0 };
+  const projectRows = Array.from(projects.values()).map((r) => finalize(r));
+  const vehicleRows = Array.from(vehicles.values()).map((r) => {
+    const maliyet = r.yakit + r.masraf + r.sabit;
+    finalize(r, maliyet);
+    r.taseronFarki = r.kendiAraci && r.icFiyat > 0 ? r.icFiyat - maliyet : null;
+    return r;
+  });
+
+  const totals = { ...emptyAmounts(), yakit: 0, masraf: 0, sabit: sabitDagitilamayan, sabitDagitilamayan };
   for (const r of vehicleRows) {
     totals.gelir += r.gelir;
     totals.tedarikciGideri += r.tedarikciGideri;
     totals.yakit += r.yakit;
     totals.masraf += r.masraf;
+    totals.sabit += r.sabit;
     totals.sefer += r.sefer;
     totals.eksikFabrikaFiyati += r.eksikFabrikaFiyati;
   }
-  finalize(totals, totals.yakit + totals.masraf);
+  finalize(totals, totals.yakit + totals.masraf + totals.sabit);
 
   return {
     totals,

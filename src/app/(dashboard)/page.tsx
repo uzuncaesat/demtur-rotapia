@@ -470,7 +470,7 @@ function FinancePanel({ finance, period }: { finance: NonNullable<Overview["fina
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-white/45">Özmal yakıt + masraf</p>
+            <p className="text-[11px] text-white/45">Kendi araç giderleri</p>
             <p className="mt-1 text-xl font-semibold tabular-nums">{formatCurrency(finance.ozmalGider)}</p>
             <p className="text-[11px] text-white/35">
               {finance.eksikFabrikaFiyati > 0 ? `${finance.eksikFabrikaFiyati} kalemde fabrika fiyatı eksik` : "Tüm fiyatlar tanımlı"}

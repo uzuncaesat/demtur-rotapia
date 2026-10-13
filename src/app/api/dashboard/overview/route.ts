@@ -200,7 +200,7 @@ export async function GET(req: NextRequest) {
           return {
             gelir: margin.totals.gelir,
             tedarikciGideri: margin.totals.tedarikciGideri,
-            ozmalGider: margin.totals.yakit + margin.totals.masraf,
+            ozmalGider: margin.totals.yakit + margin.totals.masraf + margin.totals.sabit,
             kar: margin.totals.kar,
             marj: margin.totals.marj,
             eksikFabrikaFiyati: margin.totals.eksikFabrikaFiyati,

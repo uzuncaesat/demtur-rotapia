@@ -28,6 +28,7 @@ model Organization {
   settings     Setting[]
   expenses     VehicleExpense[]
   fuelEntries  FuelEntry[]
+  fixedCosts   FixedCost[]
   smsLogs      SmsLog[]
   auditLogs    AuditLog[]
 }
@@ -107,6 +108,9 @@ model Supplier {
   telefon     String?
   email       String?
   adres       String?
+  // Firmanın kendi araçlarını fatura eden kendi (grup) şirketi: kâr analizinde bu tedarikçinin
+  // araçları özmal gibi hesaplanır (birim fiyat "taşeron fiyatı" olarak karşılaştırmada kalır)
+  kendiFirmamiz Boolean   @default(false)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   
@@ -170,6 +174,7 @@ model Vehicle {
   extraWorks  ExtraWork[]
   expenses    VehicleExpense[]
   fuelEntries FuelEntry[]
+  fixedCosts  FixedCost[]
 }
 
 // Araç giderleri (özmal araçlar için: bakım, sigorta, vergi, ceza vb.)
@@ -197,6 +202,29 @@ model VehicleExpense {
 }
 
 // Yakıt kayıtları (özmal araçlar için yakıt takibi)
+// Aylık sabit giderler (kâr analizi): şoför maaşları, kredi/amortisman, sigorta-kasko, MTV, otoyol...
+// vehicleId boş → o ay sefer yapan kendi araçlarına (özmal + "kendi firmamız" tedarikçi) eşit dağıtılır.
+model FixedCost {
+  id             String   @id @default(cuid())
+  ad             String   // "Şoför maaşları + SGK"
+  kategori       String   // SOFOR, KREDI, SIGORTA, VERGI, OTOYOL, DIGER
+  tutar          Float    // girilen tutar (periyoda göre)
+  periyot        String   @default("AYLIK") // AYLIK | YILLIK (yıllık tutar 12'ye bölünür)
+  baslangicDonem Int      // YYYYMM, dahil
+  bitisDonem     Int?     // YYYYMM, dahil; boş = devam ediyor
+  notlar         String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  vehicleId      String?
+  vehicle        Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, baslangicDonem])
+}
+
 model FuelEntry {
   id          String   @id @default(cuid())
   tarih       DateTime

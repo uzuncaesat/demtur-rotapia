@@ -67,7 +67,7 @@ export async function PUT(
       data: validatedData,
     });
 
-    const changes = existing ? diffFields(existing, supplier, ["firmaAdi", "vergiNo", "vergiDairesi", "telefon", "email", "adres"]) : null;
+    const changes = existing ? diffFields(existing, supplier, ["firmaAdi", "vergiNo", "vergiDairesi", "telefon", "email", "adres", "kendiFirmamiz"]) : null;
     if (changes) {
       await logAudit(session, {
         action: "UPDATE",

@@ -61,6 +61,7 @@ export default function EditSupplierPage() {
         telefon: supplier.telefon || "",
         email: supplier.email || "",
         adres: supplier.adres || "",
+        kendiFirmamiz: Boolean(supplier.kendiFirmamiz),
       });
     }
   }, [supplier, reset]);
@@ -140,6 +141,23 @@ export default function EditSupplierPage() {
               <Label htmlFor="adres">Adres</Label>
               <Textarea id="adres" {...register("adres")} />
             </div>
+
+            <label htmlFor="kendiFirmamiz" className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3">
+              <input
+                id="kendiFirmamiz"
+                type="checkbox"
+                className="mt-1 h-4 w-4 accent-orange-500"
+                {...register("kendiFirmamiz")}
+              />
+              <span className="space-y-0.5">
+                <span className="block text-sm font-medium">Kendi firmamız</span>
+                <span className="block text-xs text-muted-foreground">
+                  Bu tedarikçi kendi araçlarınızı fatura eden kendi (grup) şirketinizse işaretleyin. Kâr analizinde
+                  araçları özmal gibi hesaplanır (yakıt + gider + sabit gider); birim fiyat &quot;taşeron fiyatı&quot;
+                  olarak karşılaştırmada kalır. Hakediş raporları değişmez.
+                </span>
+              </span>
+            </label>
 
             <div className="flex gap-4 pt-4">
               <Button type="submit" disabled={isSubmitting || mutation.isPending}>

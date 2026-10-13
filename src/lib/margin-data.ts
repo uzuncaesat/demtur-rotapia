@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { decryptPrice } from "@/lib/price-crypto";
-import { calculateMargin, type MarginReport, type Ownership } from "@/lib/margin";
+import { aylikSabitTutar, calculateMargin, type MarginReport, type Ownership } from "@/lib/margin";
 
 /**
  * Bir organizasyonun aylık kâr/marj raporu için verileri yükler ve hesaplar.
@@ -15,10 +15,12 @@ export async function loadMarginReport(organizationId: string, yil: number, ay: 
     id: true,
     plaka: true,
     ownership: true,
-    supplier: { select: { firmaAdi: true } },
+    supplier: { select: { firmaAdi: true, kendiFirmamiz: true } },
   } as const;
 
-  const [timesheets, extraWorks, fuelEntries, expenses] = await Promise.all([
+  const donem = yil * 100 + ay;
+
+  const [timesheets, extraWorks, fuelEntries, expenses, fixedCosts] = await Promise.all([
     prisma.timesheet.findMany({
       where: { yil, ay, project: { organizationId } },
       select: {
@@ -53,18 +55,28 @@ export async function loadMarginReport(organizationId: string, yil: number, ay: 
       where: { organizationId, tarih: dateRange },
       _sum: { tutar: true },
     }),
+    // Bu aya düşen sabit giderler
+    prisma.fixedCost.findMany({
+      where: {
+        organizationId,
+        baslangicDonem: { lte: donem },
+        OR: [{ bitisDonem: null }, { bitisDonem: { gte: donem } }],
+      },
+      select: { tutar: true, periyot: true, vehicle: { select: vehicleSelect } },
+    }),
   ]);
 
   const vehicleRef = (v: {
     id: string;
     plaka: string;
     ownership: string;
-    supplier: { firmaAdi: string } | null;
+    supplier: { firmaAdi: string; kendiFirmamiz: boolean } | null;
   }) => ({
     vehicleId: v.id,
     plaka: v.plaka,
     ownership: (v.ownership === "OWNED" ? "OWNED" : "RENTED") as Ownership,
     supplierAd: v.supplier?.firmaAdi ?? null,
+    kendiAraci: v.ownership === "OWNED" || Boolean(v.supplier?.kendiFirmamiz),
   });
 
   const trips = timesheets.flatMap((ts) =>
@@ -105,7 +117,12 @@ export async function loadMarginReport(organizationId: string, yil: number, ay: 
   }));
 
 
-  return calculateMargin({ trips, extraWorks: extraWorkInputs, vehicleCosts });
+  const fixedCostInputs = fixedCosts.map((f) => ({
+    aylikTutar: aylikSabitTutar(f.tutar, f.periyot),
+    vehicle: f.vehicle ? vehicleRef(f.vehicle) : null,
+  }));
+
+  return calculateMargin({ trips, extraWorks: extraWorkInputs, vehicleCosts, fixedCosts: fixedCostInputs });
 }
 
 /** Verisi (sefer girişi) olan en son ay; gelecek aylar hariç. Hiç yoksa bu ay. */

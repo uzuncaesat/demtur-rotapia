@@ -7,6 +7,8 @@ export const supplierSchema = z.object({
   telefon: z.string().optional(),
   email: z.string().email("Geçerli bir email giriniz").optional().or(z.literal("")),
   adres: z.string().optional(),
+  // Kendi araçlarımızı fatura eden kendi (grup) şirketimiz → kâr analizinde özmal gibi
+  kendiFirmamiz: z.boolean().optional(),
 });
 
 export type SupplierFormData = z.infer<typeof supplierSchema>;

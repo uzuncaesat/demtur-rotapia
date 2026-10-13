@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, FileSpreadsheet, TrendingUp } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, FileSpreadsheet, TrendingUp, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -148,8 +149,10 @@ function VehicleTable({ rows }: { rows: MarginVehicleRow[] }) {
             <TableHead className="text-right">Tedarikçi gideri</TableHead>
             <TableHead className="text-right">Yakıt</TableHead>
             <TableHead className="text-right">Masraf</TableHead>
+            <TableHead className="text-right">Sabit gider</TableHead>
             <TableHead className="text-right">Kâr</TableHead>
             <TableHead className="text-right">Marj</TableHead>
+            <TableHead className="text-right">Taşerona göre</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -160,17 +163,38 @@ function VehicleTable({ rows }: { rows: MarginVehicleRow[] }) {
                 <MissingBadge count={r.eksikFabrikaFiyati} />
               </TableCell>
               <TableCell className="text-muted-foreground">
-                {r.ownership === "OWNED" ? <Badge variant="primary">Özmal</Badge> : r.supplierAd ?? "—"}
+                {r.ownership === "OWNED" ? (
+                  <Badge variant="primary">Özmal</Badge>
+                ) : (
+                  <>
+                    {r.supplierAd ?? "—"}
+                    {r.kendiAraci ? <Badge variant="primary" className="ml-2">Kendi aracı</Badge> : null}
+                  </>
+                )}
               </TableCell>
               <TableCell className="text-right tabular-nums">{r.sefer}</TableCell>
               <TableCell className="text-right tabular-nums">{formatCurrency(r.gelir)}</TableCell>
               <TableCell className="text-right tabular-nums">{formatCurrency(r.tedarikciGideri)}</TableCell>
               <TableCell className="text-right tabular-nums">{r.yakit ? formatCurrency(r.yakit) : "—"}</TableCell>
               <TableCell className="text-right tabular-nums">{r.masraf ? formatCurrency(r.masraf) : "—"}</TableCell>
+              <TableCell className="text-right tabular-nums">{r.sabit ? formatCurrency(r.sabit) : "—"}</TableCell>
               <TableCell className={cn("text-right font-medium tabular-nums", karClass(r.kar))}>
                 {formatCurrency(r.kar)}
               </TableCell>
               <TableCell className="text-right tabular-nums">{formatPercent(r.marj)}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                {r.taseronFarki == null ? (
+                  "—"
+                ) : (
+                  <span
+                    className={karClass(r.taseronFarki)}
+                    title={"Taşeron fiyatıyla: " + formatCurrency(r.icFiyat) + " · Gerçek maliyet: " + formatCurrency(r.yakit + r.masraf + r.sabit)}
+                  >
+                    {r.taseronFarki >= 0 ? "+" : ""}
+                    {formatCurrency(r.taseronFarki)}
+                  </span>
+                )}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -196,7 +220,9 @@ export default function MarginPage() {
   const ay = selectedAy ?? data?.ay ?? now.getMonth() + 1;
 
   const totals = data?.totals;
-  const ozmalGider = totals ? totals.yakit + totals.masraf : 0;
+  const ozmalGider = totals ? totals.yakit + totals.masraf + totals.sabit : 0;
+  const kendiAraclar = (data?.vehicles ?? []).filter((v) => v.kendiAraci && v.sefer > 0);
+  const eksikMaliyet = kendiAraclar.filter((v) => v.yakit + v.masraf + v.sabit === 0).length;
   const hasData = (data?.vehicles.length ?? 0) > 0;
 
   return (
@@ -205,14 +231,22 @@ export default function MarginPage() {
         title="Kâr Analizi"
         description="Fabrika geliri ile tedarikçi ve özmal araç giderlerinin aylık karşılaştırması (KDV hariç)."
         action={
-          hasData ? (
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" asChild>
-              <a href={`/api/reports/margin?yil=${yil}&ay=${ay}&format=xlsx`}>
-                <FileSpreadsheet className="w-4 h-4 mr-2" />
-                Excel indir
-              </a>
+              <Link href="/kar-analizi/sabit-giderler">
+                <Wallet className="w-4 h-4 mr-2" />
+                Sabit giderler
+              </Link>
             </Button>
-          ) : undefined
+            {hasData ? (
+              <Button variant="outline" asChild>
+                <a href={`/api/reports/margin?yil=${yil}&ay=${ay}&format=xlsx`}>
+                  <FileSpreadsheet className="w-4 h-4 mr-2" />
+                  Excel indir
+                </a>
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
@@ -263,9 +297,9 @@ export default function MarginPage() {
               loading={isLoading}
             />
             <StatCard
-              label="Özmal yakıt + masraf"
+              label="Kendi araç giderleri"
               value={formatCurrency(ozmalGider)}
-              hint="Girildiği gibi (KDV dahil olabilir)"
+              hint="Yakıt + masraf + sabit gider (girildiği gibi)"
               loading={isLoading}
             />
             <StatCard
@@ -285,6 +319,32 @@ export default function MarginPage() {
                   <span className="font-medium">{totals.eksikFabrikaFiyati}</span> sefer/ek işte fabrika
                   fiyatı tanımlı değil. Bu kalemlerde gelir, tedarikçi fiyatına eşit kabul edildi (kâr 0).
                   Doğru sonuç için ilgili güzergahlara fabrika fiyatı girin.
+                </p>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {!isLoading && eksikMaliyet > 0 ? (
+            <Card className="mb-6 border-amber-500/40">
+              <CardContent className="flex items-start gap-3 p-4 text-sm">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                <p>
+                  <span className="font-medium">{eksikMaliyet}</span> kendi aracınız için bu ay hiç yakıt, gider veya
+                  sabit gider yok; bu araçların kârı olduğundan yüksek görünür. Yakıt ve giderleri girin, şoför
+                  maaşları gibi aylık giderleri{" "}
+                  <Link href="/kar-analizi/sabit-giderler" className="underline">sabit giderlere</Link> ekleyin.
+                </p>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {totals && totals.sabitDagitilamayan > 0 ? (
+            <Card className="mb-6 border-amber-500/40">
+              <CardContent className="flex items-start gap-3 p-4 text-sm">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                <p>
+                  Bu ay sefer yapan kendi aracınız yok; {formatCurrency(totals.sabitDagitilamayan)} ortak sabit gider
+                  araçlara dağıtılamadı ama toplam kârdan düşüldü.
                 </p>
               </CardContent>
             </Card>
@@ -313,11 +373,16 @@ export default function MarginPage() {
               <TabsContent value="projects" className="mt-4">
                 <ProjectTable rows={data!.projects} />
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Proje kârına özmal araçların yakıt/masrafı dahil değildir; bunlar araç bazlı görünümde düşülür.
+                  Proje kârına kendi araçlarınızın (özmal ve &quot;kendi firmamız&quot; tedarikçisi) yakıt, masraf ve sabit
+                  giderleri dahil değildir; bunlar araç bazlı görünümde ve toplam kârda düşülür.
                 </p>
               </TabsContent>
               <TabsContent value="vehicles" className="mt-4">
                 <VehicleTable rows={data!.vehicles} />
+                <p className="mt-2 text-xs text-muted-foreground">
+                  &quot;Taşerona göre&quot;: kendi aracınızın, aynı seferleri taşeron fiyatıyla yaptırmaya kıyasla farkı.
+                  Artı = kendi aracınız daha kârlı; eksi = bu işi taşerona vermek daha ucuz.
+                </p>
               </TabsContent>
             </Tabs>
           )}

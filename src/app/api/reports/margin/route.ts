@@ -47,21 +47,25 @@ export async function GET(req: NextRequest) {
           title: `Kâr Analizi (Araç) - ${period} - KDV hariç; yakıt/masraf girildiği gibi`,
           columns: [
             { header: "Araç", value: (r: MarginVehicleRow) => r.plaka, width: 14 },
-            { header: "Tedarikçi", value: (r: MarginVehicleRow) => (r.ownership === "OWNED" ? "Özmal" : r.supplierAd ?? "-"), width: 26 },
+            { header: "Tedarikçi", value: (r: MarginVehicleRow) => (r.ownership === "OWNED" ? "Özmal" : (r.supplierAd ?? "-") + (r.kendiAraci ? " (kendi aracı)" : "")), width: 30 },
             { header: "Sefer", value: (r: MarginVehicleRow) => r.sefer, type: "number", width: 9 },
             { header: "Gelir", value: (r: MarginVehicleRow) => r.gelir, type: "currency", width: 16 },
             { header: "Tedarikçi Gideri", value: (r: MarginVehicleRow) => r.tedarikciGideri, type: "currency", width: 18 },
             { header: "Yakıt", value: (r: MarginVehicleRow) => r.yakit, type: "currency", width: 14 },
             { header: "Masraf", value: (r: MarginVehicleRow) => r.masraf, type: "currency", width: 14 },
+            { header: "Sabit Gider", value: (r: MarginVehicleRow) => r.sabit, type: "currency", width: 14 },
             { header: "Kâr", value: (r: MarginVehicleRow) => r.kar, type: "currency", width: 16 },
             { header: "Marj", value: (r: MarginVehicleRow) => r.marj, type: "percent", width: 9 },
+            { header: "Taşeron Fiyatıyla", value: (r: MarginVehicleRow) => (r.kendiAraci ? r.icFiyat : null), type: "currency", width: 18 },
+            { header: "Taşerona Göre Fark", value: (r: MarginVehicleRow) => r.taseronFarki, type: "currency", width: 18 },
           ],
           rows: report.vehicles,
-          footerValueColumn: 8, // "Kâr" sütunu
+          footerValueColumn: 9, // "Kâr" sütunu
           footer: [
             { label: "Toplam Gelir", value: report.totals.gelir },
             { label: "Tedarikçi Gideri", value: report.totals.tedarikciGideri },
             { label: "Yakıt + Masraf", value: report.totals.yakit + report.totals.masraf },
+            { label: "Sabit Gider", value: report.totals.sabit },
             { label: "Net Kâr", value: report.totals.kar },
           ],
         },
