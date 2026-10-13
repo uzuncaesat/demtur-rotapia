@@ -9,3 +9,4 @@ export * from "./sms";
 export * from "./fuel";
 export * from "./vehicle-expense";
 export * from "./fixed-cost";
+export * from "./deduction";

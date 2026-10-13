@@ -29,6 +29,7 @@ model Organization {
   expenses     VehicleExpense[]
   fuelEntries  FuelEntry[]
   fixedCosts   FixedCost[]
+  deductions   Deduction[]
   smsLogs      SmsLog[]
   auditLogs    AuditLog[]
 }
@@ -120,6 +121,7 @@ model Supplier {
   vehicles    Vehicle[]
   extraWorks  ExtraWork[]
   users       User[]
+  deductions  Deduction[]
 }
 
 // Şoför
@@ -175,6 +177,7 @@ model Vehicle {
   expenses    VehicleExpense[]
   fuelEntries FuelEntry[]
   fixedCosts  FixedCost[]
+  deductions  Deduction[]
 }
 
 // Araç giderleri (özmal araçlar için: bakım, sigorta, vergi, ceza vb.)
@@ -223,6 +226,30 @@ model FixedCost {
   vehicle        Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, baslangicDonem])
+}
+
+// Hakediş kesintisi: tedarikçinin o ayki ödemesinden düşülür (bakım, ceza, avans, yakıt...).
+// Faturayı (toplam/KDV/tevkifat) değiştirmez; raporda "Ödenecek net tutar" olarak gösterilir.
+model Deduction {
+  id        String   @id @default(cuid())
+  yil       Int
+  ay        Int
+  kategori  String   // BAKIM, CEZA, AVANS, YAKIT, HASAR, DIGER
+  aciklama  String
+  tutar     Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  supplierId String
+  supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  vehicleId String?
+  vehicle   Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+
+  @@index([supplierId, yil, ay])
 }
 
 model FuelEntry {

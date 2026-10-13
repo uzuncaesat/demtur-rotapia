@@ -55,6 +55,7 @@ const ENTITY_LABELS: Record<string, string> = {
   SUPPLIER: "Tedarikçi",
   DRIVER: "Şoför",
   FIXED_COST: "Sabit gider",
+  DEDUCTION: "Hakediş kesintisi",
 };
 
 const ACTION_LABELS: Record<string, { label: string; variant: "success" | "primary" | "destructive" | "warning" | "secondary" }> = {

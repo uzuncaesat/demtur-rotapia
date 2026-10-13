@@ -15,7 +15,8 @@ export type AuditEntity =
   | "VEHICLE"
   | "SUPPLIER"
   | "DRIVER"
-  | "FIXED_COST";
+  | "FIXED_COST"
+  | "DEDUCTION";
 
 export type AuditChanges = Record<string, { from: unknown; to: unknown }>;
 

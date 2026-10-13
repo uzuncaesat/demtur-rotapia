@@ -462,6 +462,35 @@ export async function GET(req: NextRequest) {
     const sections = pricingModes.map(computeSection);
     const isDualPricing = sections.length > 1;
 
+    // Hakediş kesintileri: yalnızca tedarikçi fiyatlı bölümlerde; faturayı değil ödemeyi azaltır
+    const KESINTI_ETIKET: Record<string, string> = {
+      BAKIM: "Bakım / onarım",
+      CEZA: "Ceza",
+      AVANS: "Avans",
+      YAKIT: "Yakıt",
+      HASAR: "Hasar",
+      DIGER: "Diğer",
+    };
+    const kesintiler = isFactoryReport
+      ? []
+      : await prisma.deduction.findMany({
+          where: {
+            yil: parseInt(yil!, 10),
+            ay: parseInt(ay!, 10),
+            ...(isVehicleReport ? { vehicleId: vehicleIdParam! } : { supplierId: supplierId! }),
+          },
+          orderBy: { createdAt: "asc" },
+          include: { vehicle: { select: { plaka: true } } },
+        });
+    const kesintiToplam = kesintiler.reduce((sum, k) => sum + k.tutar, 0);
+    const kesintiRows: TableCell[][] = kesintiler.map((k) => [
+      KESINTI_ETIKET[k.kategori] ?? k.kategori,
+      k.vehicle?.plaka ?? "-",
+      k.aciklama,
+      formatCurrency(k.tutar),
+    ]);
+    const kesintiUygula = (useFactoryPricing: boolean) => !useFactoryPricing && kesintiler.length > 0;
+
     // Generate report number
     let reportNo: string;
     if (isFactoryReport && factoryProjectIds.length > 0) {
@@ -533,6 +562,11 @@ export async function GET(req: NextRequest) {
       grandAraToplam: sec.grandAraToplam,
       grandTevkifat: sec.grandTevkifat,
       grandFatura: sec.grandFatura,
+      kesintiRows: kesintiUygula(sec.useFactoryPricing)
+        ? kesintiRows.map((row) => ({ kategori: row[0], plaka: row[1], aciklama: row[2], tutar: row[3] }))
+        : [],
+      kesintiToplam: kesintiUygula(sec.useFactoryPricing) ? kesintiToplam : 0,
+      odenecek: sec.grandFatura - (kesintiUygula(sec.useFactoryPricing) ? kesintiToplam : 0),
     });
 
     // Önizleme isteği: JSON döndür, PDF oluşturma
@@ -824,6 +858,58 @@ export async function GET(req: NextRequest) {
         },
         layout: "noBorders",
       } as Content);
+
+      if (kesintiUygula(sec.useFactoryPricing)) {
+        pdfContent.push({
+          text: "HAKEDİŞ KESİNTİLERİ",
+          style: "sectionHeader",
+          margin: [0, 24, 0, 10],
+        } as Content);
+        pdfContent.push({
+          table: {
+            headerRows: 1,
+            widths: ["auto", "auto", "*", "auto"],
+            body: [
+              [
+                { text: "Kesinti", style: "tableHeader" },
+                { text: "Plaka", style: "tableHeader" },
+                { text: "Açıklama", style: "tableHeader" },
+                { text: "Tutar", style: "tableHeader" },
+              ],
+              ...kesintiRows,
+            ],
+          },
+          layout: "lightHorizontalLines",
+        } as Content);
+        pdfContent.push({
+          margin: [0, 10, 0, 0],
+          table: {
+            widths: ["*", "auto"],
+            body: [
+              [
+                { text: "Fatura Tutarı", alignment: "right" },
+                { text: formatCurrency(sec.grandFatura), alignment: "right" },
+              ],
+              [
+                { text: "Kesintiler", alignment: "right" },
+                { text: `-${formatCurrency(kesintiToplam)}`, alignment: "right", color: "red" },
+              ],
+              [
+                { text: "ÖDENECEK NET TUTAR", alignment: "right", bold: true, fontSize: 12 },
+                { text: formatCurrency(sec.grandFatura - kesintiToplam), alignment: "right", bold: true, fontSize: 14 },
+              ],
+            ],
+          },
+          layout: "noBorders",
+        } as Content);
+        pdfContent.push({
+          text: "Kesintiler faturayı değiştirmez; ödemeden düşülür.",
+          fontSize: 8,
+          color: "#64748b",
+          alignment: "right",
+          margin: [0, 4, 0, 0],
+        } as Content);
+      }
     });
 
     // İki fiyatlı araç raporu: karşılaştırma

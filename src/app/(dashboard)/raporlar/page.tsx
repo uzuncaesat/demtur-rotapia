@@ -93,6 +93,9 @@ interface PreviewSection {
   grandAraToplam: number;
   grandTevkifat: number;
   grandFatura: number;
+  kesintiRows?: Array<{ kategori: string; plaka: string; aciklama: string; tutar: string }>;
+  kesintiToplam?: number;
+  odenecek?: number;
 }
 
 interface VehicleOption {
@@ -934,6 +937,25 @@ export default function ReportsPage() {
                       <span className="text-sm font-medium text-foreground">Fatura Tutarı</span>
                       <span className="text-lg font-semibold text-primary">{formatCurrency(sec.grandFatura)}</span>
                     </p>
+                    {sec.kesintiRows && sec.kesintiRows.length > 0 ? (
+                      <div className="mt-4 space-y-1.5 border-t border-border pt-3">
+                        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Hakediş kesintileri</p>
+                        {sec.kesintiRows.map((k, i) => (
+                          <p key={i} className="flex justify-between gap-3">
+                            <span className="text-muted-foreground">
+                              {k.kategori}
+                              {k.plaka !== "-" ? ` · ${k.plaka}` : ""} · {k.aciklama}
+                            </span>
+                            <span className="font-medium text-destructive">-{k.tutar}</span>
+                          </p>
+                        ))}
+                        <p className="flex items-baseline justify-between pt-1">
+                          <span className="text-sm font-medium text-foreground">Ödenecek net tutar</span>
+                          <span className="text-lg font-semibold text-foreground">{formatCurrency(sec.odenecek ?? sec.grandFatura)}</span>
+                        </p>
+                        <p className="text-xs text-muted-foreground">Kesintiler faturayı değiştirmez; ödemeden düşülür.</p>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               ))}

@@ -346,6 +346,16 @@ async function main() {
     });
   }
 
+  // Hakediş kesintileri (geçen ay): bakım ve avans
+  const kesintiAy = months[1];
+  const kesintiAraclari = rentedAssignments.slice(0, 2).map((a) => vehicles.find((v) => v.id === a.vehicleId)!);
+  await prisma.deduction.createMany({
+    data: [
+      { yil: kesintiAy.yil, ay: kesintiAy.ay, kategori: "BAKIM", aciklama: "Periyodik bakım – tarafımızca yaptırıldı", tutar: 6500, supplierId: kesintiAraclari[0].supplierId!, vehicleId: kesintiAraclari[0].id, ...org },
+      { yil: kesintiAy.yil, ay: kesintiAy.ay, kategori: "AVANS", aciklama: "Ay ortası avans", tutar: 10000, supplierId: kesintiAraclari[1].supplierId!, vehicleId: kesintiAraclari[1].id, ...org },
+    ],
+  });
+
   // Özmal araçlar: yakıt ve giderler
   const owned = vehicles.filter((v) => v.ownership === "OWNED");
   for (const v of owned) {
