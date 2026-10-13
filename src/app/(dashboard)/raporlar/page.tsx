@@ -28,7 +28,17 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FileText, Download, Factory, Building2, Eye, Truck } from "lucide-react";
+import { FileText, Download, Factory, Building2, Eye, Truck, Mail } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/components/ui/use-toast";
 import { useSession } from "next-auth/react";
 import { canGenerateFactoryReport } from "@/lib/auth";
@@ -39,6 +49,7 @@ import { Separator } from "@/components/ui/separator";
 interface Supplier {
   id: string;
   firmaAdi: string;
+  email: string | null;
 }
 
 interface Project {
@@ -135,6 +146,8 @@ export default function ReportsPage() {
     sections?: PreviewSection[];
   }) | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [mailConfirmOpen, setMailConfirmOpen] = useState(false);
+  const [isSending, setIsSending] = useState(false);
 
   useEffect(() => {
     if (!canGenerateFactory && (reportType === "factory" || reportType === "vehicle")) {
@@ -349,6 +362,33 @@ export default function ReportsPage() {
       toast({ title: "Hata", description: "Rapor oluşturulamadı", variant: "destructive" });
     } finally {
       setIsGenerating(false);
+    }
+  };
+
+  const selectedSupplier = suppliers?.find((s) => s.id === selectedSupplierId);
+  const supplierEmail = selectedSupplier?.email?.trim() || null;
+
+  // Tedarikçi raporunu (PDF) tedarikçinin kayıtlı e-postasına gönderir
+  const handleSendEmail = async () => {
+    setMailConfirmOpen(false);
+    setIsSending(true);
+    try {
+      const res = await fetch("/api/reports/supplier/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ supplierId: selectedSupplierId, yil: selectedYear, ay: selectedMonth }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error || "Rapor gönderilemedi");
+      toast({ title: "Rapor gönderildi", description: `${body.to} adresine e-postayla gönderildi.` });
+    } catch (error) {
+      toast({
+        title: "Gönderilemedi",
+        description: error instanceof Error ? error.message : "Rapor gönderilemedi",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSending(false);
     }
   };
 
@@ -687,6 +727,24 @@ export default function ReportsPage() {
                   {isGenerating ? "Oluşturuluyor..." : "PDF İndir"}
                 </Button>
               </div>
+              {reportType === "supplier" && selectedSupplierId ? (
+                <div className="space-y-1.5">
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => setMailConfirmOpen(true)}
+                    disabled={!supplierEmail || isSending}
+                  >
+                    <Mail className="h-4 w-4" />
+                    {isSending ? "Gönderiliyor..." : "Tedarikçiye e-postayla gönder"}
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    {supplierEmail
+                      ? `Rapor PDF olarak ${supplierEmail} adresine gider.`
+                      : "Bu tedarikçinin e-postası kayıtlı değil. Tedarikçi kartına e-posta ekleyin."}
+                  </p>
+                </div>
+              ) : null}
             </div>
           </CardContent>
         </Card>
@@ -720,6 +778,23 @@ export default function ReportsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <AlertDialog open={mailConfirmOpen} onOpenChange={setMailConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Rapor e-postayla gönderilsin mi?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {selectedSupplier?.firmaAdi} için {monthNames[selectedMonth - 1]} {selectedYear} hakediş raporu PDF olarak{" "}
+              <span className="font-medium text-foreground">{supplierEmail}</span> adresine gönderilecek. Tedarikçi
+              yanıtlarsa yanıt sizin e-postanıza gelir.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Vazgeç</AlertDialogCancel>
+            <AlertDialogAction onClick={handleSendEmail}>Gönder</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Rapor Önizleme Modal */}
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>

@@ -21,6 +21,9 @@ interface SendEmailInput {
   subject: string;
   html: string;
   text?: string;
+  /** Alıcı "Yanıtla" dediğinde yanıtın gideceği adres */
+  replyTo?: string;
+  attachments?: { filename: string; content: Buffer }[];
 }
 
 export interface SendEmailResult {
@@ -52,6 +55,15 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
         subject: input.subject,
         html: input.html,
         text: input.text,
+        ...(input.replyTo ? { reply_to: input.replyTo } : {}),
+        ...(input.attachments?.length
+          ? {
+              attachments: input.attachments.map((a) => ({
+                filename: a.filename,
+                content: a.content.toString("base64"),
+              })),
+            }
+          : {}),
       }),
     });
 
