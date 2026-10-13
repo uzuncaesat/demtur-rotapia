@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import PdfPrinter from "pdfmake";
 import { requireAuth, requireFactoryReportAuth, getOrgFilter } from "@/lib/api-auth";
+import { getFactoryProjectIds } from "@/lib/factory-portal";
 import {
   resolveExtraWorkPrice,
   resolveRouteDisplayPrice,
@@ -51,9 +52,11 @@ function formatDate(date: Date): string {
 
 export async function GET(req: NextRequest) {
   try {
-    // Tedarikçi portalı kendi hakediş raporunu buradan alır (aşağıda kendi supplierId'sine zorlanır)
-    const { session, error: authError } = await requireAuth({ allowSupplier: true });
+    // Tedarikçi portalı kendi hakediş raporunu buradan alır (aşağıda kendi supplierId'sine zorlanır).
+    // Fabrika portalı yalnızca kendi projelerinin fabrika raporunu alabilir.
+    const { session, error: authError } = await requireAuth({ allowSupplier: true, allowFactory: true });
     if (authError) return authError;
+    const isFactoryUser = session!.user.role === "FACTORY";
 
     const { searchParams } = new URL(req.url);
     let supplierId = searchParams.get("supplierId");
@@ -64,8 +67,12 @@ export async function GET(req: NextRequest) {
     const isFactoryReport = reportType === "factory";
     const isVehicleReport = reportType === "vehicle";
 
-    // Fabrika / araç raporları — ADMIN/MANAGER
-    if (isFactoryReport || isVehicleReport) {
+    if (isFactoryUser && !isFactoryReport) {
+      return NextResponse.json({ error: "Bu raporu görüntüleme yetkiniz yok" }, { status: 403 });
+    }
+
+    // Fabrika / araç raporları — ADMIN (fabrika kullanıcısı aşağıda kendi projeleriyle sınırlanır)
+    if ((isFactoryReport || isVehicleReport) && !isFactoryUser) {
       const auth = await requireFactoryReportAuth();
       if (auth.error) return auth.error;
     }
@@ -148,10 +155,14 @@ export async function GET(req: NextRequest) {
     const endDate = new Date(parseInt(yil!, 10), parseInt(ay!, 10), 1);
 
     if (isFactoryReport) {
-      const projectIdsRaw = (searchParams.get("projectIds") || searchParams.get("projectId") || "")
+      let projectIdsRaw = (searchParams.get("projectIds") || searchParams.get("projectId") || "")
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
+      if (isFactoryUser) {
+        const own = new Set(await getFactoryProjectIds(session!.user.id));
+        projectIdsRaw = projectIdsRaw.filter((id) => own.has(id));
+      }
 
       const allowedProjects = await prisma.project.findMany({
         where: {

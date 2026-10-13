@@ -53,7 +53,7 @@ model User {
   email     String   @unique
   password  String
   name      String
-  role      String   @default("USER") // ADMIN, MANAGER, USER, SUPPLIER
+  role      String   @default("USER") // ADMIN, MANAGER, USER, SUPPLIER, FACTORY
   emailVerified Boolean @default(false)
   verificationCode String?
   verificationExpires DateTime?
@@ -83,6 +83,8 @@ model User {
   approvedExtraWorks ExtraWork[]
   lockedTimesheets   Timesheet[]
   auditLogs          AuditLog[]
+  factoryAccess      FactoryAccess[]
+  factoryApprovals   FactoryApproval[]
   
   notifications Notification[]
 }
@@ -312,6 +314,42 @@ model Project {
   routes          Route[]
   timesheets      Timesheet[]
   extraWorks      ExtraWork[]
+  factoryAccess   FactoryAccess[]
+  factoryApprovals FactoryApproval[]
+}
+
+// Fabrika portalı: FACTORY rolündeki kullanıcının görebildiği projeler
+model FactoryAccess {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId])
+}
+
+// Fabrikanın aylık puantaj onayı / itirazı (yalnızca kayıt; ayı kilitlemez). Proje + ay başına son durum.
+model FactoryApproval {
+  id        String   @id @default(cuid())
+  yil       Int
+  ay        Int
+  durum     String   // ONAY | ITIRAZ
+  not       String?
+  userName  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([projectId, yil, ay])
 }
 
 // Proje-Araç İlişkisi (M2M)

@@ -64,6 +64,57 @@ interface User {
   role: string;
   createdAt: string;
   lockedUntil: string | null;
+  factoryAccess?: { project: { id: string; ad: string } }[];
+}
+
+interface ProjectOption {
+  id: string;
+  ad: string;
+}
+
+async function fetchProjectOptions(): Promise<ProjectOption[]> {
+  const res = await fetch("/api/projects");
+  if (!res.ok) throw new Error("Projeler yüklenemedi");
+  return res.json();
+}
+
+async function updateFactoryProjects(id: string, projectIds: string[]) {
+  const res = await fetch(`/api/users/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role: "FACTORY", projectIds }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error || "Projeler güncellenemedi");
+  return data;
+}
+
+// Fabrika kullanıcısının görebileceği projeler (çoklu seçim)
+function ProjectChecklist({
+  projects,
+  value,
+  onChange,
+}: {
+  projects: ProjectOption[] | undefined;
+  value: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  return (
+    <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-md border border-border p-3">
+      {(projects ?? []).map((p) => (
+        <label key={p.id} className="flex cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="h-4 w-4 accent-orange-500"
+            checked={value.includes(p.id)}
+            onChange={(e) => onChange(e.target.checked ? [...value, p.id] : value.filter((x) => x !== p.id))}
+          />
+          {p.ad}
+        </label>
+      ))}
+      {projects && projects.length === 0 ? <p className="text-xs text-muted-foreground">Aktif proje yok.</p> : null}
+    </div>
+  );
 }
 
 async function userSecurityAction(id: string, body: { action: "unlock" } | { action: "reset-password"; password: string }) {
@@ -124,6 +175,7 @@ interface CreateUserInput {
   email: string;
   password: string;
   role: string;
+  projectIds?: string[];
 }
 
 async function createUser(input: CreateUserInput) {
@@ -164,6 +216,8 @@ export default function UsersPage() {
   const [form, setForm] = useState<CreateUserInput>(emptyForm);
   const [resetTarget, setResetTarget] = useState<User | null>(null);
   const [newPassword, setNewPassword] = useState("");
+  const [factoryTarget, setFactoryTarget] = useState<User | null>(null);
+  const [factoryProjects, setFactoryProjects] = useState<string[]>([]);
 
   const canAccess = canManageUsers(session?.user?.role);
 
@@ -198,6 +252,18 @@ export default function UsersPage() {
         variant: "destructive",
       });
     },
+  });
+
+  const { data: projectOptions } = useQuery({ queryKey: ["projects", "aktif"], queryFn: fetchProjectOptions });
+
+  const factoryMutation = useMutation({
+    mutationFn: ({ id, projectIds }: { id: string; projectIds: string[] }) => updateFactoryProjects(id, projectIds),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      setFactoryTarget(null);
+      toast({ title: "Projeler güncellendi" });
+    },
+    onError: (e: Error) => toast({ title: "Hata", description: e.message, variant: "destructive" }),
   });
 
   const createMutation = useMutation({
@@ -261,6 +327,8 @@ export default function UsersPage() {
         return "primary";
       case "SUPPLIER":
         return "success";
+      case "FACTORY":
+        return "warning";
       default:
         return "default";
     }
@@ -274,6 +342,8 @@ export default function UsersPage() {
         return "Projeci";
       case "SUPPLIER":
         return "Tedarikçi";
+      case "FACTORY":
+        return "Fabrika";
       default:
         return "Kullanıcı";
     }
@@ -343,30 +413,50 @@ export default function UsersPage() {
                       <Badge variant={getRoleBadgeVariant(user.role)}>
                         {getRoleLabel(user.role)}
                       </Badge>
+                      {user.role === "FACTORY" && user.factoryAccess?.length ? (
+                        <p className="mt-1 max-w-[220px] truncate text-xs text-muted-foreground">
+                          {user.factoryAccess.map((a) => a.project.ad).join(", ")}
+                        </p>
+                      ) : null}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {formatDate(user.createdAt)}
                     </TableCell>
                     <TableCell>
-                      <Select
-                        value={user.role}
-                        onValueChange={(role) => {
-                          if (role !== user.role) {
-                            updateMutation.mutate({ id: user.id, role });
-                          }
-                        }}
-                        disabled={updateMutation.isPending}
-                      >
-                        <SelectTrigger className="w-[148px]">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="USER">Kullanıcı</SelectItem>
-                          <SelectItem value="MANAGER">Projeci</SelectItem>
-                          <SelectItem value="ADMIN">Admin</SelectItem>
-                          <SelectItem value="SUPPLIER">Tedarikçi</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      {user.role === "FACTORY" ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="w-[148px]"
+                          onClick={() => {
+                            setFactoryTarget(user);
+                            setFactoryProjects(user.factoryAccess?.map((a) => a.project.id) ?? []);
+                          }}
+                        >
+                          Projeleri düzenle
+                        </Button>
+                      ) : user.role === "SUPPLIER" ? (
+                        <span className="text-xs text-muted-foreground">Tedarikçi kartından yönetilir</span>
+                      ) : (
+                        <Select
+                          value={user.role}
+                          onValueChange={(role) => {
+                            if (role && role !== user.role) {
+                              updateMutation.mutate({ id: user.id, role });
+                            }
+                          }}
+                          disabled={updateMutation.isPending}
+                        >
+                          <SelectTrigger className="w-[148px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="USER">Kullanıcı</SelectItem>
+                            <SelectItem value="MANAGER">Projeci</SelectItem>
+                            <SelectItem value="ADMIN">Admin</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      )}
                     </TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
@@ -466,7 +556,7 @@ export default function UsersPage() {
               <Label htmlFor="role">Rol</Label>
               <Select
                 value={form.role}
-                onValueChange={(role) => setForm({ ...form, role })}
+                onValueChange={(role) => role && setForm({ ...form, role })}
               >
                 <SelectTrigger id="role">
                   <SelectValue />
@@ -475,9 +565,24 @@ export default function UsersPage() {
                   <SelectItem value="USER">Kullanıcı</SelectItem>
                   <SelectItem value="MANAGER">Projeci</SelectItem>
                   <SelectItem value="ADMIN">Admin</SelectItem>
+                  <SelectItem value="FACTORY">Fabrika (portal)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
+            {form.role === "FACTORY" ? (
+              <div className="space-y-2">
+                <Label>Görebileceği projeler</Label>
+                <ProjectChecklist
+                  projects={projectOptions}
+                  value={form.projectIds ?? []}
+                  onChange={(ids) => setForm({ ...form, projectIds: ids })}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Fabrika kullanıcısı yalnızca bu projelerin puantajını fabrika fiyatıyla görür; tedarikçi fiyatı, tedarikçi
+                  ve şoför adı görünmez. Ayı onaylayabilir ya da itiraz edebilir.
+                </p>
+              </div>
+            ) : null}
             <DialogFooter>
               <Button
                 type="button"
@@ -491,6 +596,27 @@ export default function UsersPage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!factoryTarget} onOpenChange={(open) => !open && setFactoryTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Projeleri düzenle</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            {factoryTarget?.name} ({factoryTarget?.email}) fabrika portalında hangi projeleri görsün?
+          </p>
+          <ProjectChecklist projects={projectOptions} value={factoryProjects} onChange={setFactoryProjects} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFactoryTarget(null)}>İptal</Button>
+            <Button
+              disabled={factoryProjects.length === 0 || factoryMutation.isPending}
+              onClick={() => factoryTarget && factoryMutation.mutate({ id: factoryTarget.id, projectIds: factoryProjects })}
+            >
+              Kaydet
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

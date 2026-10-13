@@ -30,6 +30,38 @@ export async function PATCH(
     const body = await req.json();
     const { role } = body;
 
+    // Fabrika kullanıcısı: rol değişmez, yalnızca bağlı projeler güncellenir
+    if (targetUser.role === "FACTORY" || role === "FACTORY") {
+      if (targetUser.role !== "FACTORY" || (role && role !== "FACTORY")) {
+        return NextResponse.json(
+          { error: "Fabrika kullanıcısının rolü değiştirilemez; gerekirse yeni hesap açın." },
+          { status: 400 }
+        );
+      }
+      const ids: unknown = body.projectIds;
+      if (!Array.isArray(ids) || ids.length === 0 || ids.some((x) => typeof x !== "string")) {
+        return NextResponse.json({ error: "En az bir proje seçin" }, { status: 400 });
+      }
+      const projects = await prisma.project.findMany({
+        where: { id: { in: ids as string[] }, organizationId: orgId },
+        select: { id: true, ad: true },
+      });
+      if (projects.length === 0) {
+        return NextResponse.json({ error: "Seçilen projeler bulunamadı" }, { status: 400 });
+      }
+      await prisma.$transaction([
+        prisma.factoryAccess.deleteMany({ where: { userId: targetUser.id } }),
+        prisma.factoryAccess.createMany({ data: projects.map((p) => ({ userId: targetUser.id, projectId: p.id })) }),
+      ]);
+      await logAudit(auth.session, {
+        action: "UPDATE",
+        entity: "USER",
+        entityId: targetUser.id,
+        summary: `${targetUser.email} fabrika kullanıcısının projeleri güncellendi: ${projects.map((p) => p.ad).join(", ")}`,
+      });
+      return NextResponse.json({ success: true });
+    }
+
     if (!role || !ALLOWED_ROLES.includes(role)) {
       return NextResponse.json(
         { error: "Geçersiz rol. USER, MANAGER veya ADMIN olmalı." },

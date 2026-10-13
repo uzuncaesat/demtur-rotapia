@@ -22,6 +22,7 @@ const DEMO_ORG_ID = "demo-org";
 const DEMO_SLUG = "demo";
 const ADMIN_EMAIL = "demo@rotapia.com.tr";
 const MANAGER_EMAIL = "projeci@rotapia.com.tr";
+const FACTORY_EMAIL = "fabrika@rotapia.com.tr";
 
 // Tekrarlanabilir rastgelelik: her sıfırlamada aynı demo
 let seed = 20261011;
@@ -391,9 +392,24 @@ async function main() {
     });
   }
 
+  // Fabrika portalı: ilk projenin fabrika yetkilisi; geçen ayı onaylamış
+  const ilkProje = await prisma.project.findFirst({ where: org, orderBy: { createdAt: "asc" }, select: { id: true } });
+  if (ilkProje) {
+    await prisma.user.upsert({
+      where: { email: FACTORY_EMAIL },
+      update: { password: hashed, role: "FACTORY", emailVerified: true, ...org, failedLoginAttempts: 0, lockedUntil: null },
+      create: { email: FACTORY_EMAIL, password: hashed, name: "Fabrika Yetkilisi", role: "FACTORY", emailVerified: true, ...org },
+    });
+    const fabrikaUser = await prisma.user.findUniqueOrThrow({ where: { email: FACTORY_EMAIL }, select: { id: true, name: true } });
+    await prisma.factoryAccess.create({ data: { userId: fabrikaUser.id, projectId: ilkProje.id } });
+    await prisma.factoryApproval.create({
+      data: { projectId: ilkProje.id, yil: months[1].yil, ay: months[1].ay, durum: "ONAY", userId: fabrikaUser.id, userName: fabrikaUser.name },
+    });
+  }
+
   console.log("Demo verisi hazır:");
   console.log(`  ${SUPPLIERS.length} tedarikçi, ${vehicles.length} araç, ${PROJECTS.length + 1} proje, ${entryCount} puantaj satırı`);
-  console.log(`  Giriş: ${ADMIN_EMAIL} (Admin) ve ${MANAGER_EMAIL} (Projeci)`);
+  console.log(`  Giriş: ${ADMIN_EMAIL} (Admin), ${MANAGER_EMAIL} (Projeci), ${FACTORY_EMAIL} (Fabrika portalı)`);
   if (!process.env.DEMO_PASSWORD) console.log(`  Şifre (rastgele üretildi): ${password}`);
 }
 

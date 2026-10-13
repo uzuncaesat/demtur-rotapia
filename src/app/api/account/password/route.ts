@@ -13,7 +13,7 @@ import { logAudit } from "@/lib/audit";
 // { mevcutSifre, yeniSifre, yeniSifreTekrar }
 export async function POST(req: NextRequest) {
   try {
-    const { session, error } = await requireAuth({ allowSupplier: true });
+    const { session, error } = await requireAuth({ allowSupplier: true, allowFactory: true });
     if (error) return error;
 
     const limited = await checkRateLimit(`change-password:${session!.user.id}`);

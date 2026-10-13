@@ -161,6 +161,15 @@ export default function TimesheetPage() {
   const [selectedMonth, setSelectedMonth] = useState<number>(currentMonth);
   const [listFilterYil, setListFilterYil] = useState<number>(currentYear);
   const [listFilterAy, setListFilterAy] = useState<number>(currentMonth);
+  const { data: factoryApprovals } = useQuery({
+    queryKey: ["factory-approvals", listFilterYil, listFilterAy],
+    queryFn: async (): Promise<
+      { durum: "ONAY" | "ITIRAZ"; not: string | null; userName: string; updatedAt: string; project: { id: string; ad: string } }[]
+    > => {
+      const res = await fetch(`/api/factory-approvals?yil=${listFilterYil}&ay=${listFilterAy}`);
+      return res.ok ? res.json() : [];
+    },
+  });
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const { data: projects } = useQuery({
@@ -428,6 +437,24 @@ export default function TimesheetPage() {
             ) : null}
           </div>
         </div>
+
+        {factoryApprovals && factoryApprovals.length > 0 ? (
+          <div className="flex flex-wrap gap-2 px-1">
+            {factoryApprovals.map((a) => (
+              <span
+                key={a.project.id}
+                title={`${a.userName} · ${new Date(a.updatedAt).toLocaleDateString("tr-TR")}${a.not ? ` · ${a.not}` : ""}`}
+                className={
+                  a.durum === "ONAY"
+                    ? "rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-400"
+                    : "rounded-full bg-orange-500/15 px-3 py-1 text-xs font-medium text-orange-400"
+                }
+              >
+                {a.project.ad}: {a.durum === "ONAY" ? "Fabrika onayladı" : `İtiraz — ${a.not ?? ""}`}
+              </span>
+            ))}
+          </div>
+        ) : null}
 
         {!timesheetsLoading && !hasTimesheets ? (
           <EmptyState

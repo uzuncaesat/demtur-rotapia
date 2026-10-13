@@ -72,9 +72,17 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL("/tedarikci", req.url));
   }
 
-  // Normal kullanıcılar /tedarikci/* sayfalarına erişemez (kendi rolleri dışında)
-  if (!isSupplier && isSupplierPath) {
-    return NextResponse.redirect(new URL("/", req.url));
+  // FACTORY rolü yalnızca /fabrika (fabrika portalı) sayfalarına erişebilir
+  const isFactory = token.role === "FACTORY";
+  const isFactoryPath = pathname === "/fabrika" || pathname.startsWith("/fabrika/");
+
+  if (isFactory && !isFactoryPath && !isApiPath) {
+    return NextResponse.redirect(new URL("/fabrika", req.url));
+  }
+
+  // Diğer roller portal sayfalarına erişemez (kendi rolleri dışında)
+  if ((!isSupplier && isSupplierPath) || (!isFactory && isFactoryPath)) {
+    return NextResponse.redirect(new URL(isSupplier ? "/tedarikci" : isFactory ? "/fabrika" : "/", req.url));
   }
 
   return NextResponse.next();

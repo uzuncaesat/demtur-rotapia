@@ -8,16 +8,23 @@ import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED_ROLES = ["USER", "MANAGER", "ADMIN"] as const;
+// FACTORY: fabrika portalı kullanıcısı (yalnızca bağlandığı projeleri görür)
+const ALLOWED_ROLES = ["USER", "MANAGER", "ADMIN", "FACTORY"] as const;
 
-const createUserSchema = z.object({
-  name: z.string().min(2, "İsim en az 2 karakter olmalıdır"),
-  email: z.string().email("Geçerli bir e-posta adresi giriniz"),
-  password: passwordSchema,
-  role: z.enum(ALLOWED_ROLES, {
-    errorMap: () => ({ message: "Geçersiz rol. USER, MANAGER veya ADMIN olmalı." }),
-  }),
-});
+const createUserSchema = z
+  .object({
+    name: z.string().min(2, "İsim en az 2 karakter olmalıdır"),
+    email: z.string().email("Geçerli bir e-posta adresi giriniz"),
+    password: passwordSchema,
+    role: z.enum(ALLOWED_ROLES, {
+      errorMap: () => ({ message: "Geçersiz rol." }),
+    }),
+    projectIds: z.array(z.string().min(1)).max(100).optional(),
+  })
+  .refine((d) => d.role !== "FACTORY" || (d.projectIds?.length ?? 0) > 0, {
+    message: "Fabrika kullanıcısı için en az bir proje seçin",
+    path: ["projectIds"],
+  });
 
 // GET - Tüm kullanıcıları listele (sadece ADMIN)
 export async function GET() {
@@ -34,6 +41,7 @@ export async function GET() {
         role: true,
         createdAt: true,
         lockedUntil: true,
+        factoryAccess: { select: { project: { select: { id: true, ad: true } } } },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -80,6 +88,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Fabrika kullanıcısının projeleri bu organizasyona ait olmalı
+    let projectIds: string[] = [];
+    if (data.role === "FACTORY") {
+      const projects = await prisma.project.findMany({
+        where: { id: { in: data.projectIds ?? [] }, organizationId },
+        select: { id: true },
+      });
+      projectIds = projects.map((p) => p.id);
+      if (projectIds.length === 0) {
+        return NextResponse.json({ error: "Seçilen projeler bulunamadı" }, { status: 400 });
+      }
+    }
+
     const hashedPassword = await bcrypt.hash(data.password, 10);
 
     const user = await prisma.user.create({
@@ -90,6 +111,7 @@ export async function POST(req: NextRequest) {
         role: data.role,
         emailVerified: true,
         organizationId,
+        ...(projectIds.length ? { factoryAccess: { create: projectIds.map((projectId) => ({ projectId })) } } : {}),
       },
       select: {
         id: true,

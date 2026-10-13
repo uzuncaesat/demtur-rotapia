@@ -5,15 +5,18 @@ import { NextResponse } from "next/server";
 
 /**
  * Get session for API routes. Returns 401 JSON if not authenticated.
- * SUPPLIER rolü varsayılan olarak reddedilir (403): tedarikçiler yalnızca
- * supplier-portal API'lerini ve açıkça izin verilen endpoint'leri kullanabilir.
+ * SUPPLIER ve FACTORY (portal) rolleri varsayılan olarak reddedilir (403): yalnızca kendi
+ * portal API'lerini ve açıkça izin verilen endpoint'leri kullanabilirler.
  */
-export async function requireAuth(options: { allowSupplier?: boolean } = {}) {
+export async function requireAuth(options: { allowSupplier?: boolean; allowFactory?: boolean } = {}) {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
     return { session: null, error: NextResponse.json({ error: "Yetkisiz erişim" }, { status: 401 }) };
   }
   if (session.user.role === "SUPPLIER" && !options.allowSupplier) {
+    return { session: null, error: NextResponse.json({ error: "Bu işlem için yetkiniz yok" }, { status: 403 }) };
+  }
+  if (session.user.role === "FACTORY" && !options.allowFactory) {
     return { session: null, error: NextResponse.json({ error: "Bu işlem için yetkiniz yok" }, { status: 403 }) };
   }
   return { session, error: null };
