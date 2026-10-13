@@ -148,7 +148,7 @@ export default function NewFuelPage() {
                 <Select
                   value={watch("yakitTipi")}
                   onValueChange={(v) =>
-                    setValue("yakitTipi", v as FuelFormData["yakitTipi"])
+                    v && setValue("yakitTipi", v as FuelFormData["yakitTipi"])
                   }
                 >
                   <SelectTrigger>

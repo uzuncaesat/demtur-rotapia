@@ -207,7 +207,7 @@ export default function EditVehiclePage() {
               <Select
                 value={watch("ownership") || "RENTED"}
                 onValueChange={(value) =>
-                  setValue("ownership", value as "RENTED" | "OWNED")
+                  value && setValue("ownership", value as "RENTED" | "OWNED")
                 }
               >
                 <SelectTrigger>

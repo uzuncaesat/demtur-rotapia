@@ -68,7 +68,7 @@ export function ExpenseForm({
           <Label>Araç *</Label>
           <Select
             value={watch("vehicleId")}
-            onValueChange={(v) => setValue("vehicleId", v)}
+            onValueChange={(v) => v && setValue("vehicleId", v)}
           >
             <SelectTrigger>
               <SelectValue placeholder="Araç seçin" />
@@ -96,7 +96,7 @@ export function ExpenseForm({
           <Select
             value={watch("kategori")}
             onValueChange={(v) =>
-              setValue("kategori", v as VehicleExpenseFormData["kategori"])
+              v && setValue("kategori", v as VehicleExpenseFormData["kategori"])
             }
           >
             <SelectTrigger>
