@@ -29,7 +29,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Edit, MoreHorizontal, Route as RouteIcon, Trash2 } from "lucide-react";
+import { Edit, MoreHorizontal, Percent, Plus, Route as RouteIcon, Trash2 } from "lucide-react";
+import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
@@ -95,14 +96,30 @@ export default function RoutesPage() {
   });
 
   const hasItems = (routes?.length ?? 0) > 0;
+  const { data: session } = useSession();
+  const isAdmin = session?.user?.role === "ADMIN";
 
   return (
     <div>
       <PageHeader
         title="Güzergahlar"
         description="Proje güzergahlarını yönetin."
-        actionLabel="Yeni güzergah"
-        actionHref="/guzergahlar/yeni"
+        action={
+          <div className="flex flex-wrap gap-2">
+            {isAdmin ? (
+              <Button variant="outline" asChild>
+                <Link href="/guzergahlar/toplu-fiyat">
+                  <Percent className="h-4 w-4" /> Toplu fiyat güncelle
+                </Link>
+              </Button>
+            ) : null}
+            <Button asChild>
+              <Link href="/guzergahlar/yeni">
+                <Plus className="h-4 w-4" /> Yeni güzergah
+              </Link>
+            </Button>
+          </div>
+        }
       />
 
       {!isLoading && !hasItems ? (
