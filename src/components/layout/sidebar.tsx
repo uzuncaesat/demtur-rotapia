@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { SMS_ENABLED } from "@/lib/features";
+import { SMS_ENABLED, TUR_ENABLED } from "@/lib/features";
 import {
   Building2,
   Car,
@@ -26,6 +26,7 @@ import {
   TrendingUp,
   History,
   Settings,
+  Mountain,
   type LucideIcon,
 } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
@@ -38,7 +39,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { RotapiaMark } from "@/components/brand/logo";
+import { BRAND_NAME, BRAND_TAGLINE, RotapiaMark } from "@/components/brand/logo";
 
 interface MenuItem {
   href: string;
@@ -56,6 +57,7 @@ const menuItems: MenuItem[] = [
   { href: "/soforler", label: "Şoförler", icon: Users },
   { href: "/puantaj", label: "Puantaj", icon: ClipboardList },
   { href: "/ek-is", label: "Ek İş/Mesai", icon: Briefcase },
+  { href: "/turlar", label: "Turlar", icon: Mountain, hidden: !TUR_ENABLED },
   { href: "/kesintiler", label: "Kesintiler", icon: MinusCircle },
   { href: "/yakit", label: "Yakıt", icon: Fuel },
   { href: "/giderler", label: "Giderler", icon: Wrench },
@@ -175,11 +177,11 @@ export function SidebarRail() {
           "focus-within:w-[236px] focus-within:bg-[rgba(14,14,20,0.82)]"
         )}
       >
-        <Link href="/" aria-label="Rotapia — Genel Bakış" className="mb-5 flex items-center gap-3 pl-0">
+        <Link href="/" aria-label={`${BRAND_NAME} — Genel Bakış`} className="mb-5 flex items-center gap-3 pl-0">
           <RotapiaMark className="h-10 w-10 shrink-0 drop-shadow-[0_8px_18px_rgba(255,90,31,0.45)]" />
           <span className={cn(RAIL_LABEL, "flex flex-col leading-tight")}>
-            <span className="text-[15px] font-bold tracking-tight text-white">Rotapia</span>
-            <span className="text-[11px] text-white/45">Servis yönetimi</span>
+            <span className="text-[15px] font-bold tracking-tight text-white">{BRAND_NAME}</span>
+            <span className="text-[11px] text-white/45">{BRAND_TAGLINE}</span>
           </span>
         </Link>
 
@@ -225,8 +227,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
         <RotapiaMark className="h-9 w-9" />
         <div className="flex flex-col leading-tight">
-          <span className="text-sm font-bold tracking-tight">Rotapia</span>
-          <span className="text-[11px] text-muted-foreground">Servis yönetimi</span>
+          <span className="text-sm font-bold tracking-tight">{BRAND_NAME}</span>
+          <span className="text-[11px] text-muted-foreground">{BRAND_TAGLINE}</span>
         </div>
       </div>
 

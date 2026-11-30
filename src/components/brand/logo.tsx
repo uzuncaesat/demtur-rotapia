@@ -1,7 +1,14 @@
 import { useId } from "react";
 import { cn } from "@/lib/utils";
 
-export const BRAND_NAME = "Rotapia";
+// Müşteriye özel kurulumda marka adı ve işaret harfi ortam değişkeninden gelir (build sırasında gömülür).
+// Verilmezse her şey Rotapia olarak kalır.
+const OZEL_AD = process.env.NEXT_PUBLIC_MARKA_ADI?.trim();
+const OZEL_HARF = process.env.NEXT_PUBLIC_MARKA_HARF?.trim().slice(0, 2);
+
+export const BRAND_NAME = OZEL_AD || "Rotapia";
+/** Marka adının altındaki küçük satır: özel kurulumda "Rotapia ile" */
+export const BRAND_TAGLINE = OZEL_AD ? "Rotapia ile" : "Servis yönetimi";
 
 /**
  * Rotapia işareti: turuncu → kırmızı degrade kare içinde,
@@ -24,6 +31,11 @@ export function RotapiaMark({ className, title = BRAND_NAME }: { className?: str
       </defs>
       <rect x="2" y="2" width="44" height="44" rx="13" fill={`url(#${id}-bg)`} />
       <rect x="2" y="2" width="44" height="22" rx="13" fill={`url(#${id}-shine)`} />
+      {OZEL_HARF ? (
+        <text x="24" y="32.5" textAnchor="middle" fontSize={OZEL_HARF.length > 1 ? 19 : 24} fontWeight="800" fill="#fff"
+          fontFamily="inherit">{OZEL_HARF}</text>
+      ) : (
+      <>
       {/* Rota: kesikli kıvrımlı yol */}
       <path
         d="M13 35 C 13 26, 22 29, 24 23 S 30 14, 34 15"
@@ -47,6 +59,8 @@ export function RotapiaMark({ className, title = BRAND_NAME }: { className?: str
       {/* Hedef iğnesi */}
       <path d="M34 7.5c-3.3 0-6 2.6-6 5.9 0 4.3 6 10.1 6 10.1s6-5.8 6-10.1c0-3.3-2.7-5.9-6-5.9z" fill="#fff" />
       <circle cx="34" cy="13.4" r="2.2" fill="#FF5A1F" />
+      </>
+      )}
     </svg>
   );
 }

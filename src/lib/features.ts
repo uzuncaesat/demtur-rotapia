@@ -4,3 +4,6 @@
 
 /** SMS modülü taslak: varsayılan kapalı. Açmak için NEXT_PUBLIC_FEATURE_SMS=true */
 export const SMS_ENABLED = process.env.NEXT_PUBLIC_FEATURE_SMS === "true";
+
+/** Tur modülü önizlemesi (yalnızca görsel taslak, kayıt yapmaz). Açmak için NEXT_PUBLIC_FEATURE_TUR=true */
+export const TUR_ENABLED = process.env.NEXT_PUBLIC_FEATURE_TUR === "true";

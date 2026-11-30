@@ -4,6 +4,7 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 import { Toaster } from "@/components/ui/toaster";
 import { EnvBadge } from "@/components/env-badge";
+import { BRAND_NAME } from "@/components/brand/logo";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin", "latin-ext"],
@@ -12,8 +13,8 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Rotapia",
-  description: "Rotapia — personel servis taşımacılığı yönetim sistemi",
+  title: BRAND_NAME,
+  description: `${BRAND_NAME} — personel servis taşımacılığı yönetim sistemi`,
 };
 
 export default function RootLayout({

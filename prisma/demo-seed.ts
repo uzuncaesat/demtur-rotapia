@@ -20,9 +20,14 @@ const prisma = new PrismaClient();
 
 const DEMO_ORG_ID = "demo-org";
 const DEMO_SLUG = "demo";
-const ADMIN_EMAIL = "demo@rotapia.com.tr";
-const MANAGER_EMAIL = "projeci@rotapia.com.tr";
-const FACTORY_EMAIL = "fabrika@rotapia.com.tr";
+// Müşteriye özel demo kurulumu için (ör. Demtur): firma adı, yönetici adı ve e-posta öneki ortam değişkeninden.
+// Verilmezse genel demo değerleri kullanılır.
+const FIRMA_ADI = process.env.DEMO_FIRMA_ADI?.trim() || "Demo Servis Taşımacılık";
+const YONETICI_AD = process.env.DEMO_YONETICI_AD?.trim() || "Demo Yönetici";
+const ONEK = process.env.DEMO_EPOSTA_ONEK?.trim();
+const ADMIN_EMAIL = ONEK ? `${ONEK}@rotapia.com.tr` : "demo@rotapia.com.tr";
+const MANAGER_EMAIL = ONEK ? `${ONEK}-projeci@rotapia.com.tr` : "projeci@rotapia.com.tr";
+const FACTORY_EMAIL = ONEK ? `${ONEK}-fabrika@rotapia.com.tr` : "fabrika@rotapia.com.tr";
 
 // Tekrarlanabilir rastgelelik: her sıfırlamada aynı demo
 let seed = 20261011;
@@ -163,14 +168,14 @@ async function main() {
   const today = utcDay(now.getFullYear(), now.getMonth() + 1, now.getDate());
 
   await prisma.organization.create({
-    data: { id: DEMO_ORG_ID, name: "Demo Servis Taşımacılık", slug: DEMO_SLUG },
+    data: { id: DEMO_ORG_ID, name: FIRMA_ADI, slug: DEMO_SLUG },
   });
   const org = { organizationId: DEMO_ORG_ID };
 
   const admin = await prisma.user.upsert({
     where: { email: ADMIN_EMAIL },
     update: { password: hashed, role: "ADMIN", emailVerified: true, ...org, failedLoginAttempts: 0, lockedUntil: null },
-    create: { email: ADMIN_EMAIL, password: hashed, name: "Demo Yönetici", role: "ADMIN", emailVerified: true, ...org },
+    create: { email: ADMIN_EMAIL, password: hashed, name: YONETICI_AD, role: "ADMIN", emailVerified: true, ...org },
   });
   await prisma.user.upsert({
     where: { email: MANAGER_EMAIL },
@@ -284,6 +289,9 @@ async function main() {
     months.push({ yil: d.getUTCFullYear(), ay: d.getUTCMonth() + 1, locked: back > 0 });
   }
 
+  // Müşteriye özel (tur modüllü) demoda özmal araçlar cumartesi serviste değil: hafta sonu tura çıkabilsinler
+  const cumartesiBos = new Set(ONEK ? vehicles.filter((v) => v.ownership === "OWNED").map((v) => v.id) : []);
+
   let entryCount = 0;
   for (const m of months) {
     const daysInMonth = new Date(Date.UTC(m.yil, m.ay, 0)).getUTCDate();
@@ -302,6 +310,7 @@ async function main() {
         const tarih = utcDay(m.yil, m.ay, day);
         if (tarih > today) break;
         if (tarih.getUTCDay() === 0) continue; // Pazar yok
+        if (tarih.getUTCDay() === 6 && cumartesiBos.has(a.vehicleId)) continue;
         for (const r of a.routes) {
           if (rand() < 0.04) continue; // arada boş gün
           rows.push({

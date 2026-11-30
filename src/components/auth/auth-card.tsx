@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, Lock, User } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { RotapiaLogo } from "@/components/brand/logo";
+import { BRAND_NAME, RotapiaLogo } from "@/components/brand/logo";
 
 type Mode = "login" | "signup";
 
@@ -433,7 +433,7 @@ function SignupInfo({ onSwitch }: { onSwitch: () => void }) {
     <div className="w-full max-w-[17rem] space-y-6">
       <h1 className="text-[1.75rem] font-bold tracking-tight text-white">Hesap Oluştur</h1>
       <Message kind="info">
-        Rotapia hesapları firmanızın yöneticisi tarafından açılır. Erişim için firma yöneticinize başvurun.
+        {BRAND_NAME} hesapları firmanızın yöneticisi tarafından açılır. Erişim için firma yöneticinize başvurun.
       </Message>
       <GlassButton type="button" onClick={onSwitch} className="w-full py-3">
         Giriş ekranına dön
@@ -478,7 +478,7 @@ function PanelContent({ mode, onSwitch }: { mode: Mode; onSwitch: () => void }) 
       </h2>
       <p className="max-w-[15rem] text-sm leading-relaxed text-white/75">
         {isLogin
-          ? "Bilgilerinizi girin ve Rotapia ile yolculuğunuza başlayın."
+          ? `Bilgilerinizi girin ve ${BRAND_NAME} ile yolculuğunuza başlayın.`
           : "Zaten üye misiniz? Bilgilerinizle giriş yapın."}
       </p>
       <div>
