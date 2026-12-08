@@ -278,19 +278,30 @@ export async function aracAdaylari(turId: string, organizationId: string) {
         puan: adayPuani(uyarilar, a.ownership, a.kisiSayisi, yolcu),
       };
     })
-    .sort((x, y) => puanKarsilastir(x.puan, y.puan))
-    .map(({ puan: _puan, ...k }) => k);
+    .sort((x, y) => puanKarsilastir(x.puan, y.puan));
 }
 
 export type AracAdayi = Awaited<ReturnType<typeof aracAdaylari>>[number];
 
-/** Atanacak şoförün belgeleri (aracın kendi şoförü dışında biri seçildiyse) */
-export async function soforBelgeleri(driverId: string, organizationId: string) {
-  const d = await prisma.driver.findFirst({
-    where: { id: driverId, organizationId },
-    select: { adSoyad: true, documents: { select: { title: true, validTo: true } } },
-  });
-  return d ? { adSoyad: d.adSoyad, belgeler: d.documents } : null;
+/** Seçilen şoförün belge uyarıları (aracın kendi şoförü yerine başka biri seçildiğinde) */
+export async function soforUyarilari(driverId: string | null, organizationId: string, tur: { id: string; baslangic: Date; bitis: Date | null }) {
+  let sofor: { adSoyad: string; belgeler: { title: string; validTo: Date | null }[] } | null = null;
+  if (driverId) {
+    const d = await prisma.driver.findFirst({
+      where: { id: driverId, organizationId },
+      select: { adSoyad: true, documents: { select: { title: true, validTo: true } } },
+    });
+    if (!d) throw new TourError("Şoför bulunamadı", 404);
+    sofor = { adSoyad: d.adSoyad, belgeler: d.documents };
+  }
+  return aracUygunluk({ tur, arac: { id: "", kisiSayisi: 0 }, sofor, digerTurlar: [], servisteGunler: [], yolcuSayisi: 0 });
+}
+
+/** Turda tek araç kaldıysa aracı belirsiz rezervasyonları ona bağlar */
+export async function tekAracaBagla(turId: string) {
+  const araclar = await prisma.tourVehicle.findMany({ where: { tourId: turId }, select: { id: true } });
+  if (araclar.length !== 1) return;
+  await prisma.tourReservation.updateMany({ where: { tourId: turId, tourVehicleId: null }, data: { tourVehicleId: araclar[0].id } });
 }
 
 export type TurListeOgesi = Awaited<ReturnType<typeof turListesi>>[number];
