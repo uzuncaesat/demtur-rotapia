@@ -294,3 +294,36 @@ export async function soforBelgeleri(driverId: string, organizationId: string) {
 }
 
 export type TurListeOgesi = Awaited<ReturnType<typeof turListesi>>[number];
+
+/** Rezervasyonu tur ve organizasyon üzerinden doğrulayarak getirir */
+export function rezervasyonBul(rid: string, turId: string, organizationId: string) {
+  return prisma.tourReservation.findFirst({
+    where: { id: rid, tourId: turId, tour: { organizationId } },
+    include: {
+      payments: { select: { tip: true, tutar: true } },
+      tour: { select: { id: true, ad: true, kontenjan: true, durum: true } },
+    },
+  });
+}
+
+/** Kontenjan kontrolü: iptal olmayan rezervasyonlar + yeni kişi sayısı kontenjanı aşamaz */
+export async function kontenjanKontrol(turId: string, kontenjan: number, kisiSayisi: number, haricRezervasyonId?: string) {
+  const dolu = await prisma.tourReservation.aggregate({
+    where: { tourId: turId, durum: { not: "IPTAL" }, ...(haricRezervasyonId ? { id: { not: haricRezervasyonId } } : {}) },
+    _sum: { kisiSayisi: true },
+  });
+  const bos = kontenjan - (dolu._sum.kisiSayisi ?? 0);
+  if (kisiSayisi > bos) {
+    throw new TourError(bos > 0 ? `Kontenjan yetmiyor: ${bos} boş koltuk var` : "Tur dolu, boş koltuk yok", 409);
+  }
+}
+
+/** Rezervasyonun araç seçimi: tura ait olmalı; tek araçlı turda boş bırakılırsa o araç */
+export async function rezervasyonAraci(turId: string, tourVehicleId: string | null) {
+  const araclar = await prisma.tourVehicle.findMany({ where: { tourId: turId }, select: { id: true } });
+  if (tourVehicleId) {
+    if (!araclar.some((a) => a.id === tourVehicleId)) throw new TourError("Seçilen araç bu tura atanmamış", 400);
+    return tourVehicleId;
+  }
+  return araclar.length === 1 ? araclar[0].id : null;
+}

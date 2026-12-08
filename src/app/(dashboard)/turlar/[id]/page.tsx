@@ -21,6 +21,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/components/ui/use-toast";
+import { RezervasyonlarSekmesi } from "@/components/tur/rezervasyonlar-sekmesi";
 import { Ozetkutusu, TurDurumRozeti, apiIstek, tarihAraligi } from "@/components/tur/tur-ortak";
 import { TUR_ENABLED } from "@/lib/features";
 import { formatCurrency } from "@/lib/utils";
@@ -97,10 +98,15 @@ function Icerik({ id }: { id: string }) {
         {o.kar != null ? <Ozetkutusu ad="Kâr" deger={formatCurrency(o.kar)} ton={o.kar >= 0 ? "iyi" : "kotu"} /> : <Ozetkutusu ad="Kişi başı" deger={formatCurrency(t.kisiBasiFiyat)} />}
       </div>
 
-      <Tabs defaultValue="program">
+      <Tabs defaultValue="yolcular">
         <TabsList className="mb-3 flex-wrap">
+          <TabsTrigger value="yolcular">Yolcular ve ödemeler ({t.reservations.filter((r) => r.durum !== "IPTAL").length})</TabsTrigger>
           <TabsTrigger value="program">Program</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="yolcular">
+          <RezervasyonlarSekmesi tur={t} />
+        </TabsContent>
 
         <TabsContent value="program">
           <Card>
