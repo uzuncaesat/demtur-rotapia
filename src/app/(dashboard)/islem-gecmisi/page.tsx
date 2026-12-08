@@ -56,6 +56,9 @@ const ENTITY_LABELS: Record<string, string> = {
   DRIVER: "Şoför",
   FIXED_COST: "Sabit gider",
   DEDUCTION: "Hakediş kesintisi",
+  TOUR: "Tur",
+  TOUR_RESERVATION: "Tur rezervasyonu",
+  TOUR_PAYMENT: "Tur ödemesi",
 };
 
 const ACTION_LABELS: Record<string, { label: string; variant: "success" | "primary" | "destructive" | "warning" | "secondary" }> = {

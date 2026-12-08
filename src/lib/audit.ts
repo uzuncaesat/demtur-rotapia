@@ -16,13 +16,16 @@ export type AuditEntity =
   | "SUPPLIER"
   | "DRIVER"
   | "FIXED_COST"
-  | "DEDUCTION";
+  | "DEDUCTION"
+  | "TOUR"
+  | "TOUR_RESERVATION"
+  | "TOUR_PAYMENT";
 
 export type AuditChanges = Record<string, { from: unknown; to: unknown }>;
 
 // Bu alanların değerleri log'da şifreli saklanır (DB'deki fiyat şifrelemesiyle tutarlı).
 // Anahtar "alan|açıklama" biçiminde olabilir (örn. "birimFiyat|KÖRFEZ (52 sefer)"); tür "|" öncesinden okunur.
-export const AUDIT_PRICE_FIELDS = new Set(["birimFiyat", "fabrikaFiyati", "fiyat"]);
+export const AUDIT_PRICE_FIELDS = new Set(["birimFiyat", "fabrikaFiyati", "fiyat", "kiraBedeli"]);
 
 export function isAuditPriceField(key: string) {
   return AUDIT_PRICE_FIELDS.has(key.split("|")[0]);
