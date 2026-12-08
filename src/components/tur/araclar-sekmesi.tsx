@@ -198,7 +198,7 @@ function AracEklePenceresi({ tur, onKapat }: { tur: TurDetay; onKapat: () => voi
                   onClick={() => sec(a)}
                   className={cn(
                     "flex flex-col gap-1.5 rounded-xl border px-3 py-2.5 text-left text-sm transition-colors",
-                    secili?.vehicleId === a.vehicleId ? "border-orange-400/70 bg-orange-500/10" : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06]",
+                    secili?.vehicleId === a.vehicleId ? "border-marka-400/70 bg-marka-500/10" : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06]",
                     engel && "cursor-not-allowed opacity-50 hover:bg-white/[0.03]"
                   )}
                 >

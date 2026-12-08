@@ -46,7 +46,7 @@ export async function GET(_req: NextRequest, { params }: { params: { tip: string
       return NextResponse.json({ error: "Geçersiz aktarma türü" }, { status: 404 });
     }
     const buffer = await buildImportTemplate(params.tip);
-    return xlsxResponse(buffer, `rotapia-sablon-${IMPORT_DEFS[params.tip].baslik}.xlsx`);
+    return xlsxResponse(buffer, `hollydem-tur-sablon-${IMPORT_DEFS[params.tip].baslik}.xlsx`);
   } catch (error) {
     console.error("Import template GET error:", error);
     return NextResponse.json({ error: "Şablon oluşturulamadı" }, { status: 500 });

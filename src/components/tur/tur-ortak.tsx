@@ -32,7 +32,7 @@ export function Doluluk({ satilan, kontenjan }: { satilan: number; kontenjan: nu
   return (
     <div className="flex items-center gap-2">
       <div className="h-1.5 w-20 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full rounded-full bg-gradient-to-r from-orange-400 to-rose-500" style={{ width: `${oran * 100}%` }} />
+        <div className="h-full rounded-full bg-gradient-to-r from-marka-400 to-gunes-400" style={{ width: `${oran * 100}%` }} />
       </div>
       <span className="text-sm tabular-nums">
         {satilan}/{kontenjan}

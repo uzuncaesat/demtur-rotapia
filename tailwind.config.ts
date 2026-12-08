@@ -13,6 +13,22 @@ const config: Config = {
         sans: ["var(--font-sans)", "Inter", "ui-sans-serif", "system-ui", "sans-serif"],
       },
       colors: {
+        // HollyDem Tur logosundaki renkler: turkuaz (dalga/yazı) ve güneş sarısı
+        marka: {
+          200: "#bdeced",
+          300: "#8adfe0",
+          400: "#4cc3c7",
+          500: "#2fa0a4",
+          600: "#23858a",
+          700: "#1b6a70",
+          800: "#124f56",
+          900: "#0b3d45",
+        },
+        gunes: {
+          300: "#f7cf73",
+          400: "#f2b632",
+          500: "#e09e12",
+        },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

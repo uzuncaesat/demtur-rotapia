@@ -4,7 +4,7 @@ import { Sidebar, SidebarRail } from "@/components/layout/sidebar";
 import { useSidebar } from "@/components/layout/sidebar-provider";
 import { Button } from "@/components/ui/button";
 import { Menu } from "lucide-react";
-import { RotapiaLogo } from "@/components/brand/logo";
+import { BrandLogo } from "@/components/brand/logo";
 import { PageTransition } from "@/components/motion/page-transition";
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
@@ -38,7 +38,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           <Button variant="ghost" size="icon" onClick={() => setOpen(true)} aria-label="Menüyü aç">
             <Menu className="h-5 w-5" />
           </Button>
-          <RotapiaLogo markClassName="h-7 w-7" textClassName="text-[15px]" />
+          <BrandLogo className="h-8" />
           <div className="w-9" />
         </header>
 

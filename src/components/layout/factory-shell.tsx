@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { signOut, useSession } from "next-auth/react";
 import { ChevronDown, KeyRound, LogOut } from "lucide-react";
-import { RotapiaLogo } from "@/components/brand/logo";
+import { BrandLogo } from "@/components/brand/logo";
 import { PageTransition } from "@/components/motion/page-transition";
 import {
   DropdownMenu,
@@ -24,7 +24,7 @@ export function FactoryShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-black/40 backdrop-blur-xl">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link href="/fabrika" className="flex items-center gap-3">
-            <RotapiaLogo markClassName="h-8 w-8" textClassName="text-base" />
+            <BrandLogo className="h-9" />
             <span className="hidden rounded-full border border-white/10 px-2.5 py-0.5 text-xs text-muted-foreground sm:inline">
               Fabrika portalı
             </span>

@@ -4,9 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { KVKK_SETTING_KEYS, type KvkkField } from "@/lib/kvkk-keys";
 export type KvkkInfo = Record<KvkkField, string | null> & { hizmetSaglayici: string };
 
-/** Rotapia'yı sağlayan şirketin unvanı (tüm kurulumlarda aynı; Vercel ortam değişkeni) */
+/** Uygulamayı sağlayan şirketin unvanı (tüm kurulumlarda aynı; Vercel ortam değişkeni) */
 export function hizmetSaglayiciUnvani() {
-  return process.env.HIZMET_SAGLAYICI_UNVANI?.trim() || "Rotapia yazılım hizmet sağlayıcısı";
+  return process.env.HIZMET_SAGLAYICI_UNVANI?.trim() || "yazılım hizmet sağlayıcısı";
 }
 
 /** Kurulumdaki firmanın KVKK bilgileri; unvan girilmemişse firma adı kullanılır */

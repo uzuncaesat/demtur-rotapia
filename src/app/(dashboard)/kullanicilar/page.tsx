@@ -105,7 +105,7 @@ function ProjectChecklist({
         <label key={p.id} className="flex cursor-pointer items-center gap-2 text-sm">
           <input
             type="checkbox"
-            className="h-4 w-4 accent-orange-500"
+            className="h-4 w-4 accent-marka-500"
             checked={value.includes(p.id)}
             onChange={(e) => onChange(e.target.checked ? [...value, p.id] : value.filter((x) => x !== p.id))}
           />

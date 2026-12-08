@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { BRAND_NAME, RotapiaMark } from "@/components/brand/logo";
+import { BRAND_NAME, BrandMark } from "@/components/brand/logo";
 import {
   LayoutDashboard,
   Car,
@@ -62,7 +62,7 @@ export function SupplierSidebar({ onNavigate }: SupplierSidebarProps) {
   return (
     <div className="flex h-full w-full flex-col text-foreground">
       <div className="flex items-center gap-2.5 px-4 h-14 border-b border-border">
-        <RotapiaMark className="h-9 w-9" />
+        <BrandMark className="h-9 w-9" />
         <div className="flex flex-col leading-tight">
           <span className="text-sm font-bold tracking-tight">{BRAND_NAME}</span>
           <span className="text-[11px] text-muted-foreground">
@@ -97,7 +97,7 @@ export function SupplierSidebar({ onNavigate }: SupplierSidebarProps) {
                 )}
               >
                 {isActive ? (
-                  <span className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-r bg-orange-500" />
+                  <span className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-r bg-marka-400" />
                 ) : null}
                 <Icon
                   className={cn(

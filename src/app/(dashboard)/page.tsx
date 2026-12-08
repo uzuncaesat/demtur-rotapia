@@ -66,9 +66,9 @@ interface Overview {
 }
 
 const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
-const ORANGE = "#ff6a1a";
-const VIOLET = "#8b7bff";
-const SHARE_COLORS = ["#ff8a1f", "#ec4899", "#38bdf8", "#22c55e", "#a78bfa"];
+const ANA_RENK = "#4cc3c7"; // HollyDem turkuaz
+const IKINCI_RENK = "#f2b632"; // HollyDem güneş sarısı
+const SHARE_COLORS = ["#4cc3c7", "#f2b632", "#ec4899", "#22c55e", "#a78bfa"];
 
 type Period = { yil: number; ay: number };
 
@@ -108,9 +108,10 @@ function Glass({ className, children }: { className?: string; children: React.Re
   );
 }
 
-type ChipTone = "green" | "orange" | "red" | "violet" | "neutral";
+type ChipTone = "marka" | "green" | "orange" | "red" | "violet" | "neutral";
 const CHIP_TONES: Record<ChipTone, string> = {
   green: "bg-emerald-500/15 text-emerald-400",
+  marka: "bg-marka-500/15 text-marka-300",
   orange: "bg-orange-500/15 text-orange-400",
   red: "bg-red-500/15 text-red-400",
   violet: "bg-violet-500/15 text-violet-300",
@@ -213,7 +214,7 @@ function TrendCard({
     <Glass className="flex flex-col p-5 lg:col-span-2">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-2">
-          <Chip tone="orange" className="uppercase tracking-wider">Sefer hacmi</Chip>
+          <Chip tone="marka" className="uppercase tracking-wider">Sefer hacmi</Chip>
           <h2 className="text-[17px] font-semibold tracking-tight">Günlük Sefer Trendi</h2>
         </div>
         <PillTabs
@@ -235,12 +236,12 @@ function TrendCard({
             <AreaChart data={points} margin={{ top: 34, right: 18, left: 8, bottom: 0 }}>
               <defs>
                 <linearGradient id="fillCurrent" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={ORANGE} stopOpacity={0.35} />
-                  <stop offset="100%" stopColor={ORANGE} stopOpacity={0} />
+                  <stop offset="0%" stopColor={ANA_RENK} stopOpacity={0.35} />
+                  <stop offset="100%" stopColor={ANA_RENK} stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="fillPrevious" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={VIOLET} stopOpacity={0.28} />
-                  <stop offset="100%" stopColor={VIOLET} stopOpacity={0} />
+                  <stop offset="0%" stopColor={IKINCI_RENK} stopOpacity={0.28} />
+                  <stop offset="100%" stopColor={IKINCI_RENK} stopOpacity={0} />
                 </linearGradient>
               </defs>
               <XAxis dataKey="date" hide />
@@ -262,20 +263,20 @@ function TrendCard({
               <Area
                 type="monotone"
                 dataKey="previous"
-                stroke={VIOLET}
+                stroke={IKINCI_RENK}
                 strokeWidth={2.5}
                 fill="url(#fillPrevious)"
                 dot={false}
-                activeDot={{ r: 4, fill: VIOLET, stroke: "#fff", strokeWidth: 2 }}
+                activeDot={{ r: 4, fill: IKINCI_RENK, stroke: "#fff", strokeWidth: 2 }}
                 animationDuration={1100}
               />
               <Area
                 type="monotone"
                 dataKey="current"
-                stroke={ORANGE}
+                stroke={ANA_RENK}
                 strokeWidth={2.5}
                 fill="url(#fillCurrent)"
-                activeDot={{ r: 5, fill: ORANGE, stroke: "#fff", strokeWidth: 2 }}
+                activeDot={{ r: 5, fill: ANA_RENK, stroke: "#fff", strokeWidth: 2 }}
                 animationDuration={1100}
                 dot={(props: { cx?: number; cy?: number; index?: number }) => {
                   const { cx, cy, index } = props;
@@ -286,8 +287,8 @@ function TrendCard({
                   const width = label.length * 6.2 + 18;
                   return (
                     <g key="peak">
-                      <circle cx={cx} cy={cy} r={6} fill="#fff" stroke={ORANGE} strokeWidth={3} />
-                      <rect x={cx - width / 2} y={cy - 32} width={width} height={20} rx={10} fill={ORANGE} />
+                      <circle cx={cx} cy={cy} r={6} fill="#fff" stroke={ANA_RENK} strokeWidth={3} />
+                      <rect x={cx - width / 2} y={cy - 32} width={width} height={20} rx={10} fill={ANA_RENK} />
                       <text x={cx} y={cy - 18} textAnchor="middle" fontSize={10.5} fontWeight={700} fill="#fff">
                         {label}
                       </text>
@@ -302,11 +303,11 @@ function TrendCard({
 
       <div className="mt-3 flex flex-wrap items-center gap-5 text-[11px] text-white/50">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full" style={{ background: ORANGE }} />
+          <span className="h-2 w-2 rounded-full" style={{ background: ANA_RENK }} />
           Bu dönem ({data?.currentTotal.toLocaleString("tr-TR") ?? "—"} sefer)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full" style={{ background: VIOLET }} />
+          <span className="h-2 w-2 rounded-full" style={{ background: IKINCI_RENK }} />
           Önceki dönem ({data?.previousTotal.toLocaleString("tr-TR") ?? "—"} sefer)
         </span>
       </div>
@@ -588,7 +589,7 @@ export default function DashboardPage() {
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="min-w-[96px] rounded-full bg-gradient-to-r from-orange-500 to-red-500 px-3 py-1 text-center text-[11px] font-semibold text-white shadow-[0_6px_18px_-6px_rgba(255,106,26,0.7)]">
+            <span className="min-w-[96px] rounded-full bg-gradient-to-r from-marka-400 to-marka-600 px-3 py-1 text-center text-[11px] font-semibold text-white shadow-[0_6px_18px_-6px_rgba(47,160,164,0.7)]">
               {period || "…"}
             </span>
             <button

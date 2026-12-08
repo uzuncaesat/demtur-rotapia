@@ -14,7 +14,7 @@ const jakarta = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   title: BRAND_NAME,
-  description: `${BRAND_NAME} — personel servis taşımacılığı yönetim sistemi`,
+  description: `${BRAND_NAME} — tur ve servis yönetim sistemi`,
 };
 
 export default function RootLayout({

@@ -113,7 +113,7 @@ export default function NewSupplierPage() {
               <input
                 id="kendiFirmamiz"
                 type="checkbox"
-                className="mt-1 h-4 w-4 accent-orange-500"
+                className="mt-1 h-4 w-4 accent-marka-500"
                 {...register("kendiFirmamiz")}
               />
               <span className="space-y-0.5">

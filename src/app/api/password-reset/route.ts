@@ -6,6 +6,7 @@ import { ZodError } from "zod";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/email";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { BRAND_NAME } from "@/lib/brand";
 import {
   RESET_CODE_TTL_MINUTES,
   RESET_INVALID_CODE_MESSAGE,
@@ -108,9 +109,9 @@ export async function POST(req: NextRequest) {
         });
         const sent = await sendEmail({
           to: user.email,
-          subject: "Rotapia şifre sıfırlama kodu",
+          subject: `${BRAND_NAME} şifre sıfırlama kodu`,
           html: resetCodeEmailHtml(code, user.name),
-          text: `Rotapia şifre sıfırlama kodunuz: ${code} (${RESET_CODE_TTL_MINUTES} dakika geçerli). Bu isteği siz yapmadıysanız yok sayın.`,
+          text: `${BRAND_NAME} şifre sıfırlama kodunuz: ${code} (${RESET_CODE_TTL_MINUTES} dakika geçerli). Bu isteği siz yapmadıysanız yok sayın.`,
         });
         if (!sent.success) console.error("Password reset email failed:", sent.error);
       } else {

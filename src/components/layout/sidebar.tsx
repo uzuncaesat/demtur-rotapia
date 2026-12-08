@@ -39,7 +39,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { BRAND_NAME, BRAND_TAGLINE, RotapiaMark } from "@/components/brand/logo";
+import { BRAND_NAME, BRAND_TAGLINE, BrandMark } from "@/components/brand/logo";
 
 interface MenuItem {
   href: string;
@@ -178,7 +178,7 @@ export function SidebarRail() {
         )}
       >
         <Link href="/" aria-label={`${BRAND_NAME} — Genel Bakış`} className="mb-5 flex items-center gap-3 pl-0">
-          <RotapiaMark className="h-10 w-10 shrink-0 drop-shadow-[0_8px_18px_rgba(255,90,31,0.45)]" />
+          <BrandMark className="h-10 w-10 shrink-0 drop-shadow-[0_8px_18px_rgba(47,160,164,0.35)]" />
           <span className={cn(RAIL_LABEL, "flex flex-col leading-tight")}>
             <span className="text-[15px] font-bold tracking-tight text-white">{BRAND_NAME}</span>
             <span className="text-[11px] text-white/45">{BRAND_TAGLINE}</span>
@@ -198,9 +198,9 @@ export function SidebarRail() {
               aria-label="Hesap menüsü"
               className="flex w-full items-center gap-3 rounded-xl px-[4px] py-1 text-left transition-colors hover:bg-white/[0.06]"
             >
-              <span className="shrink-0 rounded-full ring-2 ring-orange-500/70 ring-offset-2 ring-offset-transparent">
+              <span className="shrink-0 rounded-full ring-2 ring-marka-400/70 ring-offset-2 ring-offset-transparent">
                 <Avatar className="h-8 w-8">
-                  <AvatarFallback className="bg-gradient-to-br from-orange-500 to-amber-400 text-xs font-bold text-black">
+                  <AvatarFallback className="bg-gradient-to-br from-marka-400 to-gunes-400 text-xs font-bold text-black">
                     {initial}
                   </AvatarFallback>
                 </Avatar>
@@ -225,7 +225,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full w-full flex-col bg-[hsl(var(--popover))] text-foreground">
       <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
-        <RotapiaMark className="h-9 w-9" />
+        <BrandMark className="h-9 w-9" />
         <div className="flex flex-col leading-tight">
           <span className="text-sm font-bold tracking-tight">{BRAND_NAME}</span>
           <span className="text-[11px] text-muted-foreground">{BRAND_TAGLINE}</span>
@@ -257,7 +257,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <UserMenu side="top" align="start">
           <button className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-white/[0.05]">
             <Avatar className="h-8 w-8">
-              <AvatarFallback className="bg-gradient-to-br from-orange-500 to-amber-400 text-xs font-bold text-black">
+              <AvatarFallback className="bg-gradient-to-br from-marka-400 to-gunes-400 text-xs font-bold text-black">
                 {initial}
               </AvatarFallback>
             </Avatar>

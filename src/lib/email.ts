@@ -16,6 +16,8 @@
  * - .env'ye RESEND_FROM_EMAIL="UZHAN <bildirim@uzhanerp.com>" ekle
  */
 
+import { BRAND_NAME } from "@/lib/brand";
+
 interface SendEmailInput {
   to: string | string[];
   subject: string;
@@ -40,7 +42,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     return { success: false, error: msg };
   }
 
-  const from = process.env.RESEND_FROM_EMAIL || "Rotapia <onboarding@resend.dev>";
+  const from = process.env.RESEND_FROM_EMAIL || `${BRAND_NAME} <onboarding@resend.dev>`;
 
   try {
     const response = await fetch("https://api.resend.com/emails", {
@@ -95,8 +97,8 @@ export function documentExpiryEmailHtml(
 
   return `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-      <div style="background: linear-gradient(135deg, #1e293b 0%, #334155 100%); color: white; padding: 24px; border-radius: 12px 12px 0 0; text-align: center;">
-        <h1 style="margin: 0; font-size: 20px;">Rotapia</h1>
+      <div style="background: linear-gradient(135deg, #0b3d45 0%, #2fa0a4 100%); color: white; padding: 24px; border-radius: 12px 12px 0 0; text-align: center;">
+        <h1 style="margin: 0; font-size: 20px;">${BRAND_NAME}</h1>
         <p style="margin: 4px 0 0; opacity: 0.8; font-size: 13px;">Evrak Süresi Uyarısı</p>
       </div>
       <div style="border: 1px solid #e2e8f0; border-top: none; padding: 24px; border-radius: 0 0 12px 12px;">
@@ -124,7 +126,7 @@ export function documentExpiryEmailHtml(
         </p>
       </div>
       <p style="text-align: center; color: #94a3b8; font-size: 11px; margin-top: 16px;">
-        Bu e-posta Rotapia tarafından otomatik olarak gönderilmiştir.
+        Bu e-posta ${BRAND_NAME} tarafından otomatik olarak gönderilmiştir.
       </p>
     </div>
   `;
@@ -137,8 +139,8 @@ export function reportReadyEmailHtml(
 ): string {
   return `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-      <div style="background: linear-gradient(135deg, #1e293b 0%, #334155 100%); color: white; padding: 24px; border-radius: 12px 12px 0 0; text-align: center;">
-        <h1 style="margin: 0; font-size: 20px;">Rotapia</h1>
+      <div style="background: linear-gradient(135deg, #0b3d45 0%, #2fa0a4 100%); color: white; padding: 24px; border-radius: 12px 12px 0 0; text-align: center;">
+        <h1 style="margin: 0; font-size: 20px;">${BRAND_NAME}</h1>
         <p style="margin: 4px 0 0; opacity: 0.8; font-size: 13px;">Rapor Bildirimi</p>
       </div>
       <div style="border: 1px solid #e2e8f0; border-top: none; padding: 24px; border-radius: 0 0 12px 12px;">
@@ -152,14 +154,14 @@ export function reportReadyEmailHtml(
           <strong>${period}</strong> dönemi <strong>${reportType}</strong> raporunuz hazırlanmıştır.
         </p>
         <p style="font-size: 14px; color: #334155;">
-          Raporunuzu görüntülemek için lütfen Rotapia portalına giriş yapın.
+          Raporunuzu görüntülemek için lütfen ${BRAND_NAME} portalına giriş yapın.
         </p>
         <p style="margin-top: 20px; color: #64748b; font-size: 13px;">
           Sorularınız için yöneticinizle iletişime geçebilirsiniz.
         </p>
       </div>
       <p style="text-align: center; color: #94a3b8; font-size: 11px; margin-top: 16px;">
-        Bu e-posta Rotapia tarafından otomatik olarak gönderilmiştir.
+        Bu e-posta ${BRAND_NAME} tarafından otomatik olarak gönderilmiştir.
       </p>
     </div>
   `;

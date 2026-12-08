@@ -26,7 +26,7 @@ export function EmptyState({
       {...props}
     >
       {Icon ? (
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-orange-500/20 to-violet-500/10 text-orange-300">
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-marka-500/25 to-gunes-400/10 text-marka-300">
           <Icon className="h-5 w-5" />
         </div>
       ) : null}

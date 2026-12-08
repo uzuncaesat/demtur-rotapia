@@ -133,7 +133,7 @@ function Icerik({ id }: { id: string }) {
                 <ul className="flex flex-col gap-2 text-sm">
                   {t.program.map((g, i) => (
                     <li key={i} className="grid gap-1 sm:grid-cols-[160px_1fr] sm:gap-3">
-                      <span className="font-semibold text-orange-300">{g.baslik}</span>
+                      <span className="font-semibold text-gunes-300">{g.baslik}</span>
                       <span className="whitespace-pre-line">{g.metin}</span>
                     </li>
                   ))}

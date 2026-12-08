@@ -2,6 +2,7 @@
 import { createHash, randomInt, timingSafeEqual } from "crypto";
 import { z } from "zod";
 import { passwordSchema } from "@/lib/validations/password";
+import { BRAND_NAME } from "@/lib/brand";
 
 export const RESET_CODE_TTL_MINUTES = 15;
 export const RESET_MAX_ATTEMPTS = 5;
@@ -85,8 +86,8 @@ export const resetConfirmSchema = z
 export function resetCodeEmailHtml(code: string, name: string): string {
   return `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 20px;">
-      <div style="background: linear-gradient(135deg, #1e293b 0%, #334155 100%); color: white; padding: 24px; border-radius: 12px 12px 0 0; text-align: center;">
-        <h1 style="margin: 0; font-size: 20px;">Rotapia</h1>
+      <div style="background: linear-gradient(135deg, #0b3d45 0%, #2fa0a4 100%); color: white; padding: 24px; border-radius: 12px 12px 0 0; text-align: center;">
+        <h1 style="margin: 0; font-size: 20px;">${BRAND_NAME}</h1>
         <p style="margin: 4px 0 0; opacity: 0.8; font-size: 13px;">Şifre sıfırlama</p>
       </div>
       <div style="border: 1px solid #e2e8f0; border-top: none; padding: 24px; border-radius: 0 0 12px 12px;">
@@ -98,7 +99,7 @@ export function resetCodeEmailHtml(code: string, name: string): string {
         </p>
       </div>
       <p style="text-align: center; color: #94a3b8; font-size: 11px; margin-top: 16px;">
-        Bu e-posta Rotapia tarafından otomatik olarak gönderilmiştir.
+        Bu e-posta ${BRAND_NAME} tarafından otomatik olarak gönderilmiştir.
       </p>
     </div>
   `;

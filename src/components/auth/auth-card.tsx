@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, Lock, User } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { BRAND_NAME, RotapiaLogo } from "@/components/brand/logo";
+import { BRAND_NAME, BrandLogo } from "@/components/brand/logo";
 
 type Mode = "login" | "signup";
 
@@ -150,9 +150,9 @@ function OtpInput({
             else if (e.key === "ArrowRight") focus(i + 1);
           }}
           className={cn(
-            "h-12 w-10 rounded-xl border bg-black/45 text-center text-xl font-semibold text-white caret-orange-400",
-            "shadow-[inset_0_1px_0_rgba(255,255,255,0.08),3px_3px_0_-1px_rgba(255,90,31,0.75)]",
-            "transition-all focus:-translate-y-0.5 focus:border-orange-400/70 focus:outline-none disabled:opacity-60",
+            "h-12 w-10 rounded-xl border bg-black/45 text-center text-xl font-semibold text-white caret-marka-300",
+            "shadow-[inset_0_1px_0_rgba(255,255,255,0.08),3px_3px_0_-1px_rgba(47,160,164,0.75)]",
+            "transition-all focus:-translate-y-0.5 focus:border-marka-400/70 focus:outline-none disabled:opacity-60",
             invalid ? "border-red-400/60" : "border-white/15"
           )}
         />
@@ -519,7 +519,7 @@ export function AuthCard() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: EASE }}
       >
-        <RotapiaLogo markClassName="h-10 w-10 drop-shadow-[0_10px_24px_rgba(255,90,31,0.45)]" textClassName="text-2xl" />
+        <BrandLogo priority className="h-16 drop-shadow-[0_10px_24px_rgba(47,160,164,0.35)]" />
       </motion.div>
       <motion.div
         initial={{ opacity: 0, y: 24, scale: 0.98 }}

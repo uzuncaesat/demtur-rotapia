@@ -7,6 +7,7 @@ import { requireAuth, getOrgId, handleOrgError } from "@/lib/api-auth";
 import { sendEmail } from "@/lib/email";
 import { logAudit } from "@/lib/audit";
 import { GET as buildSupplierReport } from "../route";
+import { BRAND_NAME } from "@/lib/brand";
 
 const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
       where: { id: getOrgId(session!) },
       select: { name: true, settings: { where: { key: "kvkk.unvan" }, select: { value: true } } },
     });
-    const firma = org?.settings[0]?.value?.trim() || org?.name || "Rotapia";
+    const firma = org?.settings[0]?.value?.trim() || org?.name || BRAND_NAME;
     const sent = await sendEmail({
       to,
       replyTo: session!.user.email ?? undefined,
@@ -80,7 +81,7 @@ export async function POST(req: NextRequest) {
           <p style="margin: 0 0 14px; font-size: 14px;"><strong>${donem}</strong> dönemine ait hakediş raporunuz ektedir (${escapeHtml(reportNo)}.pdf).</p>
           <p style="margin: 0 0 14px; font-size: 14px;">Raporla ilgili sorularınız için bu e-postayı yanıtlayabilirsiniz.</p>
           <p style="margin: 18px 0 0; font-size: 13px; color: #6b7280;">${escapeHtml(firma)}</p>
-          <p style="margin: 24px 0 0; font-size: 11px; color: #9ca3af;">Bu e-posta Rotapia üzerinden gönderilmiştir.</p>
+          <p style="margin: 24px 0 0; font-size: 11px; color: #9ca3af;">Bu e-posta ${BRAND_NAME} üzerinden gönderilmiştir.</p>
         </div>`,
       text: `Merhaba ${supplier.firmaAdi},\n\n${donem} dönemine ait hakediş raporunuz ektedir (${reportNo}.pdf).\nSorularınız için bu e-postayı yanıtlayabilirsiniz.`,
       attachments: [{ filename: `${reportNo}.pdf`, content: pdf }],

@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import { NextResponse } from "next/server";
 import { contentDisposition } from "@/lib/http";
+import { BRAND_NAME } from "@/lib/brand";
 
 // Sunucu tarafında .xlsx üretimi (exceljs). Para hücreleri sayı olarak yazılır,
 // Excel'de TL formatıyla görünür; böylece kullanıcı toplama/filtreleme yapabilir.
@@ -37,7 +38,7 @@ function safeSheetName(name: string) {
 
 export async function buildWorkbook(sheets: ExcelSheet<any>[]): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "Rotapia";
+  workbook.creator = BRAND_NAME;
   workbook.created = new Date();
 
   for (const sheet of sheets) {

@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createBulkNotifications, notifySupplier } from "@/lib/notifications";
 import { sendEmail, documentExpiryEmailHtml } from "@/lib/email";
+import { BRAND_NAME } from "@/lib/brand";
 
 // Araç kaydındaki belge bitiş tarihi alanları
 const VEHICLE_DATE_FIELDS = [
@@ -52,7 +53,7 @@ async function sendExpiryAlert(alert: ExpiryAlert): Promise<number> {
 
     if (isCritical) {
       for (const user of adminsAndManagers) {
-        await sendEmail({ to: user.email, subject: `[Rotapia] ${title}`, html: emailHtml });
+        await sendEmail({ to: user.email, subject: `[${BRAND_NAME}] ${title}`, html: emailHtml });
       }
     }
   }
@@ -67,7 +68,7 @@ async function sendExpiryAlert(alert: ExpiryAlert): Promise<number> {
         select: { email: true },
       });
       for (const su of supplierUsers) {
-        await sendEmail({ to: su.email, subject: `[Rotapia] ${title}`, html: emailHtml });
+        await sendEmail({ to: su.email, subject: `[${BRAND_NAME}] ${title}`, html: emailHtml });
       }
     }
   }

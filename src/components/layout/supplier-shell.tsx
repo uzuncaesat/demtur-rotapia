@@ -4,7 +4,7 @@ import { SupplierSidebar } from "@/components/layout/supplier-sidebar";
 import { useSidebar } from "@/components/layout/sidebar-provider";
 import { Button } from "@/components/ui/button";
 import { Menu } from "lucide-react";
-import { RotapiaMark } from "@/components/brand/logo";
+import { BrandMark } from "@/components/brand/logo";
 import { PageTransition } from "@/components/motion/page-transition";
 
 export function SupplierShell({ children }: { children: React.ReactNode }) {
@@ -42,7 +42,7 @@ export function SupplierShell({ children }: { children: React.ReactNode }) {
             <Menu className="h-5 w-5" />
           </Button>
           <div className="flex items-center gap-2">
-            <RotapiaMark className="h-7 w-7" />
+            <BrandMark className="h-7 w-7" />
             <span className="text-sm font-semibold tracking-tight">
               Tedarikçi
             </span>

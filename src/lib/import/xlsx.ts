@@ -1,6 +1,7 @@
 // Toplu aktarma: Excel şablonu üretme ve yüklenen dosyayı satırlara çevirme (exceljs).
 import ExcelJS from "exceljs";
 import { IMPORT_DEFS, headerToKey, type ImportTip, type RawRow } from "./definitions";
+import { BRAND_NAME } from "@/lib/brand";
 
 export const IMPORT_MAX_ROWS = 1000;
 export const IMPORT_MAX_BYTES = 4 * 1024 * 1024; // Vercel istek gövdesi sınırı ~4,5 MB
@@ -10,7 +11,7 @@ const DATA_SHEET = "Veri";
 export async function buildImportTemplate(tip: ImportTip): Promise<Buffer> {
   const def = IMPORT_DEFS[tip];
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Rotapia";
+  wb.creator = BRAND_NAME;
   wb.created = new Date();
 
   const ws = wb.addWorksheet(DATA_SHEET, { views: [{ state: "frozen", ySplit: 1 }] });

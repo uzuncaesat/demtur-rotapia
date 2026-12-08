@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { RotapiaLogo } from "@/components/brand/logo";
+import { BRAND_NAME, BrandLogo } from "@/components/brand/logo";
 import { loadKvkkInfo } from "@/lib/kvkk";
 import { TUR_ENABLED } from "@/lib/features";
 
@@ -9,7 +9,7 @@ import { TUR_ENABLED } from "@/lib/features";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "KVKK Aydınlatma Metni · Rotapia",
+  title: `KVKK Aydınlatma Metni · ${BRAND_NAME}`,
 };
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -29,7 +29,7 @@ export default async function KvkkPage() {
     <div className="min-h-screen bg-background px-4 py-10">
       <div className="mx-auto max-w-2xl space-y-8">
         <div className="flex items-center justify-between gap-4">
-          <RotapiaLogo markClassName="h-8 w-8" textClassName="text-lg" />
+          <BrandLogo className="h-10" />
           <Link href="/login" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
             <ArrowLeft className="h-4 w-4" /> Giriş ekranı
           </Link>
@@ -40,7 +40,7 @@ export default async function KvkkPage() {
             <p className="text-xs font-semibold uppercase tracking-wider text-primary">6698 sayılı KVKK md. 10</p>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">Kullanıcılar için Aydınlatma Metni</h1>
             <p className="text-sm text-muted-foreground">
-              Bu metin, {firma} tarafından Rotapia uygulamasını kullanan çalışanları ve tedarikçi portalı kullanıcılarını
+              Bu metin, {firma} tarafından tur ve servis yönetim uygulamasını kullanan çalışanları ve tedarikçi portalı kullanıcılarını
               kişisel verilerinin işlenmesi hakkında bilgilendirmek için hazırlanmıştır.
             </p>
           </header>

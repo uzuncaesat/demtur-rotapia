@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { createNotification, notifySupplier, notifyByRole } from "@/lib/notifications";
 import type { NotificationType } from "@/lib/notifications";
 import { sendEmail, reportReadyEmailHtml } from "@/lib/email";
+import { BRAND_NAME } from "@/lib/brand";
 
 // POST - Bildirim gönder (yöneticiler tarafından kullanılır)
 export async function POST(req: NextRequest) {
@@ -71,7 +72,7 @@ export async function POST(req: NextRequest) {
           for (const su of supplierUsers) {
             await sendEmail({
               to: su.email,
-              subject: `[Rotapia] Rapor Hazır - ${supplier.firmaAdi}`,
+              subject: `[${BRAND_NAME}] Rapor Hazır - ${supplier.firmaAdi}`,
               html: emailHtml,
             });
           }
