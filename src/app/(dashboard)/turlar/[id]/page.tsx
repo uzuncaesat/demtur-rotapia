@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/components/ui/use-toast";
 import { AraclarSekmesi } from "@/components/tur/araclar-sekmesi";
+import { GiderlerSekmesi } from "@/components/tur/giderler-sekmesi";
 import { RezervasyonlarSekmesi } from "@/components/tur/rezervasyonlar-sekmesi";
 import { Ozetkutusu, TurDurumRozeti, apiIstek, tarihAraligi } from "@/components/tur/tur-ortak";
 import { TUR_ENABLED } from "@/lib/features";
@@ -103,8 +104,13 @@ function Icerik({ id }: { id: string }) {
         <TabsList className="mb-3 flex-wrap">
           <TabsTrigger value="yolcular">Yolcular ve ödemeler ({t.reservations.filter((r) => r.durum !== "IPTAL").length})</TabsTrigger>
           <TabsTrigger value="araclar">Araç ve şoför ({t.vehicles.length})</TabsTrigger>
+          <TabsTrigger value="giderler">Giderler ve kâr</TabsTrigger>
           <TabsTrigger value="program">Program</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="giderler">
+          <GiderlerSekmesi tur={t} />
+        </TabsContent>
 
         <TabsContent value="araclar">
           <AraclarSekmesi tur={t} />
