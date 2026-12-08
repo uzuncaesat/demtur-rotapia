@@ -32,6 +32,7 @@ model Organization {
   deductions   Deduction[]
   smsLogs      SmsLog[]
   auditLogs    AuditLog[]
+  tours        Tour[]
 }
 
 // Sistem ayarları (organizasyon bazlı)
@@ -85,6 +86,7 @@ model User {
   auditLogs          AuditLog[]
   factoryAccess      FactoryAccess[]
   factoryApprovals   FactoryApproval[]
+  tourPayments       TourPayment[]
   
   notifications Notification[]
 }
@@ -141,6 +143,7 @@ model Driver {
 
   vehicle       Vehicle?
   documents     Document[]
+  tourVehicles  TourVehicle[]
 }
 
 // Araç
@@ -171,6 +174,8 @@ model Vehicle {
   
   driverId    String?   @unique
   driver      Driver?   @relation(fields: [driverId], references: [id])
+
+  tourVehicles TourVehicle[]
   
   projects    ProjectVehicle[]
   timesheets  Timesheet[]
@@ -510,4 +515,115 @@ model AuditLog {
 
   @@index([organizationId, createdAt])
   @@index([entity, entityId])
+}
+
+// ---------------------------------------------------------------------------
+// Tur modülü (NEXT_PUBLIC_FEATURE_TUR). Tur satış fiyatı, rezervasyon, ödeme ve gider tutarları düz sayı
+// (sitede herkese açık fiyatlar); tedarikçiye ödenen araç kira bedeli şifreli (ExtraWork.fiyat ile aynı kural).
+// ---------------------------------------------------------------------------
+
+model Tour {
+  id            String    @id @default(cuid())
+  ad            String
+  baslangic     DateTime // gün (UTC gece yarısı)
+  bitis         DateTime? // günübirlikte boş
+  sure          String // "Günübirlik", "1 Gece 2 Gün"
+  kalkisYeri    String?
+  kalkisSaati   String?
+  kontenjan     Int
+  kisiBasiFiyat Float
+  durum         String    @default("TASLAK") // TASLAK | SATISTA | DOLDU | TAMAMLANDI | IPTAL
+  program       Json      @default("[]") // [{ baslik, metin }]
+  dahil         String[]
+  haric         String[]
+  notlar        String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  vehicles     TourVehicle[]
+  reservations TourReservation[]
+  expenses     TourExpense[]
+
+  @@index([organizationId, baslangic])
+}
+
+// Tura atanan araç (kalabalık grupta birden çok)
+model TourVehicle {
+  id         String   @id @default(cuid())
+  kiraBedeli String? // Şifreli — kiralık araçta tedarikçiye ödenecek tutar (yalnızca ADMIN görür)
+  createdAt  DateTime @default(now())
+
+  tourId    String
+  tour      Tour    @relation(fields: [tourId], references: [id], onDelete: Cascade)
+  vehicleId String
+  vehicle   Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  driverId  String?
+  driver    Driver? @relation(fields: [driverId], references: [id], onDelete: SetNull)
+
+  reservations TourReservation[]
+
+  @@unique([tourId, vehicleId])
+}
+
+model TourReservation {
+  id            String   @id @default(cuid())
+  iletisimAd    String // rezervasyonu yapan kişi
+  telefon       String?
+  kisiSayisi    Int
+  tutar         Float // toplam; varsayılan kişi × fiyat, indirimde elle değişir
+  kalkisNoktasi String?
+  notlar        String?
+  durum         String   @default("AKTIF") // AKTIF | IPTAL
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tourId        String
+  tour          Tour         @relation(fields: [tourId], references: [id], onDelete: Cascade)
+  tourVehicleId String? // hangi otobüste (boşsa atanmamış)
+  tourVehicle   TourVehicle? @relation(fields: [tourVehicleId], references: [id], onDelete: SetNull)
+
+  passengers TourPassenger[]
+  payments   TourPayment[]
+
+  @@index([tourId])
+}
+
+// Yolcu listesi için kişi kişi isim (sonradan girilebilir)
+model TourPassenger {
+  id      String @id @default(cuid())
+  adSoyad String
+  sira    Int    @default(0)
+
+  reservationId String
+  reservation   TourReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+}
+
+model TourPayment {
+  id        String   @id @default(cuid())
+  tip       String // ODEME | IADE
+  tutar     Float // her zaman pozitif
+  yontem    String // NAKIT | HAVALE | KART
+  tarih     DateTime
+  aciklama  String?
+  createdAt DateTime @default(now())
+
+  reservationId String
+  reservation   TourReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  createdById   String?
+  createdBy     User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+}
+
+model TourExpense {
+  id        String   @id @default(cuid())
+  kategori  String // YAKIT | OTOYOL | OTEL | REHBER | YEMEK | GIRIS | SOFOR | DIGER
+  aciklama  String
+  tutar     Float
+  tarih     DateTime
+  createdAt DateTime @default(now())
+
+  tourId String
+  tour   Tour   @relation(fields: [tourId], references: [id], onDelete: Cascade)
 }

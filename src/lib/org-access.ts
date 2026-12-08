@@ -71,3 +71,10 @@ export function findOrgUser(id: string, organizationId: string) {
     select: { id: true, role: true, email: true },
   });
 }
+
+export function findOrgTour(id: string, organizationId: string) {
+  return prisma.tour.findFirst({
+    where: { id, organizationId },
+    select: { id: true, ad: true, durum: true, baslangic: true, bitis: true, kisiBasiFiyat: true, kontenjan: true },
+  });
+}
