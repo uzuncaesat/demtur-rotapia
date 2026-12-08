@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { RotapiaLogo } from "@/components/brand/logo";
 import { loadKvkkInfo } from "@/lib/kvkk";
+import { TUR_ENABLED } from "@/lib/features";
 
 // Herkese açık (giriş gerektirmez; middleware publicPaths). Firma bilgileri Ayarlar sayfasından gelir.
 export const dynamic = "force-dynamic";
@@ -76,6 +77,17 @@ export default async function KvkkPage() {
               </li>
             </ul>
           </Section>
+
+          {TUR_ENABLED ? (
+            <Section title="Tur müşterilerinin verileri">
+              <p>
+                Tur rezervasyonlarında müşterilerin ad soyadı, telefonu, biniş noktası, yolcu isimleri ve ödeme kayıtları;
+                rezervasyonun yürütülmesi, tahsilatın takibi ve yolcu listesinin hazırlanması için işlenir: sözleşmenin ifası ve
+                yolcu taşımacılığı mevzuatından doğan hukuki yükümlülük (md. 5/2-c, ç). Yolcu listesi yalnızca tur görevlilerine
+                verilir; tur müşterileri rezervasyon sırasında ayrıca bilgilendirilir. T.C. kimlik numarası tutulmaz.
+              </p>
+            </Section>
+          ) : null}
 
           <Section title="Kimlere aktarılır?">
             <p>
