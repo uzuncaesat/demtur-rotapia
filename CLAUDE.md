@@ -4,7 +4,7 @@
 > - Ana ürün: github.com/uzuncaesat/ServisYonetimSistemi (yerelde `Desktop/UzhanServisUygulaması`). İki repo otomatik senkron değildir; ana üründeki genel düzeltmeler gerekirse buraya elle alınır (cherry-pick).
 > - **Tur modülü yalnızca bu repoda** (kullanıcı kararı, ana Rotapia'ya alınmayacak): `/turlar`, `/api/tours/*`, `/api/reports/tour-passengers`, `src/lib/tur.ts`, `src/lib/tour-data.ts`, `src/components/tur/`, `prisma/demo-tur-seed.ts`. Bayrak: `NEXT_PUBLIC_FEATURE_TUR=true`. Plan: `docs/plans/2026-12-08-tur-modulu.md`.
 > - Demtur satış belgeleri `docs/demtur/` (git'e girmez, yalnızca yerelde).
-> - Vercel: `rotapia-demo` projesi şimdilik hâlâ ana repodaki `demtur` dalına bağlı (kullanıcı "şimdilik dokunma" dedi). Bu repoya yapılan push'lar demoya yansımaz; bağlantı taşınınca bu not güncellenmeli.
+> - Vercel: `rotapia-demo` projesi 2026-12-08'den beri **bu repoya** bağlı. Production dalı `main` → https://rotapia-demo.vercel.app (demo DB; `main`'e her push build sırasında demo DB'ye migration uygular). Diğer dallar Preview olarak deploy edilir ve aynı demo DB'yi kullanır. Eski adres (`rotapia-demo-git-demtur-…`) artık güncellenmez.
 > - Demo veritabanı ayarları `.env.demo.local` dosyasında (kullanıcı kopyalar; Claude `.env*` dosyalarını okuyamaz, onlarla komut çalıştıramaz — ilgili komutları kullanıcıya verir).
 
 ## 1. Proje Özeti
