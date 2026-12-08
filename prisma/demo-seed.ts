@@ -15,6 +15,7 @@ import { PrismaClient, type Vehicle } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 import { encryptPrice } from "../src/lib/price-crypto";
+import { turVerisiYukle } from "./demo-tur-seed";
 
 const prisma = new PrismaClient();
 
@@ -416,8 +417,10 @@ async function main() {
     });
   }
 
+  const turlar = await turVerisiYukle(prisma, DEMO_ORG_ID);
+
   console.log("Demo verisi hazır:");
-  console.log(`  ${SUPPLIERS.length} tedarikçi, ${vehicles.length} araç, ${PROJECTS.length + 1} proje, ${entryCount} puantaj satırı`);
+  console.log(`  ${SUPPLIERS.length} tedarikçi, ${vehicles.length} araç, ${PROJECTS.length + 1} proje, ${entryCount} puantaj satırı, ${turlar.turSayisi} tur`);
   console.log(`  Giriş: ${ADMIN_EMAIL} (Admin), ${MANAGER_EMAIL} (Projeci), ${FACTORY_EMAIL} (Fabrika portalı)`);
   if (!process.env.DEMO_PASSWORD) console.log(`  Şifre (rastgele üretildi): ${password}`);
 }
